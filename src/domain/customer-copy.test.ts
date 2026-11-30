@@ -23,3 +23,21 @@ test("no money change, and singular day", () => {
     "We corrected the start date of your Cyber add-on from Nov 1, 2026 to Oct 31, 2026. Because it started 1 day earlier, you owe $3.29 more.",
   );
 });
+
+test("later date while the customer still owes → owes less, not a credit", () => {
+  expect(describeCorrectionForCustomer({ oldEffectiveOn: "2026-10-25", oldChargeCents: 112110, newEffectiveOn: "2026-11-08", newChargeCents: 107507, netCents: -4603, balanceBeforeCents: 292110, balanceAfterCents: 287507 }, "Cyber add-on")).toBe(
+    "We corrected the start date of your Cyber add-on from Oct 25, 2026 to Nov 8, 2026. Because it started 14 days later, you owe $46.03 less.",
+  );
+});
+
+test("later date that turns an amount due into a credit", () => {
+  expect(describeCorrectionForCustomer({ oldEffectiveOn: "2026-10-25", oldChargeCents: 112110, newEffectiveOn: "2026-11-08", newChargeCents: 107507, netCents: -4603, balanceBeforeCents: 2302, balanceAfterCents: -2301 }, "Cyber add-on")).toBe(
+    "We corrected the start date of your Cyber add-on from Oct 25, 2026 to Nov 8, 2026. Because it started 14 days later, you owe $46.03 less, which leaves you a $23.01 credit.",
+  );
+});
+
+test("earlier date when the customer has a credit → the credit covers part of it", () => {
+  expect(describeCorrectionForCustomer({ oldEffectiveOn: "2026-11-08", oldChargeCents: 107507, newEffectiveOn: "2026-10-25", newChargeCents: 112110, netCents: 4603, balanceBeforeCents: -2301, balanceAfterCents: 2302 }, "Cyber add-on")).toBe(
+    "We corrected the start date of your Cyber add-on from Nov 8, 2026 to Oct 25, 2026. Because it started 14 days earlier, it costs $46.03 more. Your $23.01 credit covers part of that, so $23.02 is due.",
+  );
+});

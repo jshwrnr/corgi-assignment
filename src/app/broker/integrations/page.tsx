@@ -2,11 +2,11 @@ import { CheckCircle2, CircleAlert, Plug } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
+import { PageTabs } from "@/components/page-tabs";
 import { PageTitle } from "@/components/page-title";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/db";
-import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/current-user";
 import { demoInbox } from "@/server/email/resend-mailer";
 import { listIntegrationEvents } from "@/server/services/evidence";
@@ -24,9 +24,9 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
   const events = await listIntegrationEvents(db, user, { provider });
 
   const tabs = [
-    { label: "All", href: "/broker/integrations", active: !provider },
-    { label: "Stripe", href: "/broker/integrations?provider=stripe", active: provider === "stripe" },
-    { label: "Resend", href: "/broker/integrations?provider=resend", active: provider === "resend" },
+    { label: "All", href: "/broker/integrations", current: !provider },
+    { label: "Stripe", href: "/broker/integrations?provider=stripe", current: provider === "stripe" },
+    { label: "Resend", href: "/broker/integrations?provider=resend", current: provider === "resend" },
   ];
 
   return (
@@ -35,13 +35,7 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
       {!demoInbox() && (
         <p className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive">Emails are switched off: EMAIL_TO_OVERRIDE isn't set on this deployment, so no Resend sends will appear below.</p>
       )}
-      <nav className="flex w-fit gap-1 rounded-full bg-card p-1 text-sm">
-        {tabs.map((t) => (
-          <Link key={t.label} href={t.href} className={cn("rounded-full px-4 py-1.5", t.active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <PageTabs label="Filter by provider" tabs={tabs} />
       {events.length >= 200 && <p className="text-xs text-muted-foreground">Showing the latest 200 events.</p>}
       {events.length === 0 ? (
         <EmptyState icon={Plug} title="No events yet." description="Payments, refunds and emails will be logged here as they happen." />

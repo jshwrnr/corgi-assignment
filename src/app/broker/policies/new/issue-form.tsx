@@ -199,10 +199,19 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
               ))}
             </ul>
             <div className="flex items-baseline justify-between border-t pt-4">
-              <span className="text-sm font-medium">Total due</span>
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                Total due
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" aria-label="When the total is billed" className="text-muted-foreground hover:text-foreground">
+                      <Info className="size-3.5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-64">Billed in full when the policy is issued. The customer pays from their portal.</TooltipContent>
+                </Tooltip>
+              </span>
               <Money cents={preview.value.totalCents} className="font-heading text-2xl font-medium" />
             </div>
-            <p className="text-xs text-muted-foreground">Billed in full when the policy is issued. The customer pays from their portal.</p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">Pick valid dates to see the premium.</p>

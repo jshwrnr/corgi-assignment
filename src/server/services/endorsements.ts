@@ -2,12 +2,14 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { coverageLines } from "@/db/schema";
 import { COVERAGES } from "@/domain/catalog";
+import { currentEffectiveOn } from "@/domain/charge-in-force";
 import { type CorrectionPreview, planEffectiveDateCorrection } from "@/domain/correction";
 import type { CalendarDate } from "@/domain/dates";
 import { planEndorsement } from "@/domain/endorsement";
 import type { Cents } from "@/domain/money";
 import { err, ok, type Result } from "@/domain/result";
 import type { CoverageCode } from "@/domain/types";
+import { planVoid } from "@/domain/void";
 import { calendarDate, idempotencyKey, reason } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
@@ -112,5 +114,48 @@ export async function correctEffectiveDate(
     });
     await tx.update(coverageLines).set({ effectiveOn: p.newEffectiveOn }).where(eq(coverageLines.id, line.id));
     return ok(p);
+  });
+}
+
+export const voidEndorsementInput = z.object({
+  policyId: z.uuid(),
+  coverageLineId: z.uuid(),
+  reason,
+  expectedChargeEntryId: z.uuid(),
+  idempotencyKey,
+});
+
+/** Spec §5.6B: remove an endorsement added by mistake — reverse its charge in force, mark the line voided. */
+export async function voidEndorsement(
+  db: AppDb,
+  actor: SessionUser,
+  raw: z.input<typeof voidEndorsementInput>,
+  ctx: Ctx,
+): Promise<Result<{ reversedChargeCents: Cents }>> {
+  const denied = brokerOnly(actor);
+  if (denied) return denied;
+  const parsed = voidEndorsementInput.safeParse(raw);
+  if (!parsed.success) return invalid(parsed.error);
+  const input = parsed.data;
+
+  return withLockedPolicy(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "void_endorsement" }, async (tx, snapshot) => {
+    const plan = planVoid(snapshot, { coverageLineId: input.coverageLineId });
+    if (!plan.ok) return plan;
+    if (plan.value.entries[0].reversesEntryId !== input.expectedChargeEntryId) return err("stale_preview", STALE_PREVIEW_MESSAGE);
+    const line = snapshot.lines.find((l) => l.id === input.coverageLineId)!;
+    await postChange(tx, {
+      policyId: snapshot.id,
+      actorId: actor.userId,
+      asOf: ctx.asOf,
+      event: {
+        type: "endorsement_voided",
+        reason: input.reason,
+        before: { coverageCode: line.coverageCode, effectiveOn: currentEffectiveOn(snapshot, line.id), chargeCents: plan.value.preview.reversedChargeCents },
+        after: { balanceCents: plan.value.preview.balanceAfterCents },
+      },
+      drafts: plan.value.entries,
+    });
+    await tx.update(coverageLines).set({ status: "voided" }).where(eq(coverageLines.id, line.id));
+    return ok({ reversedChargeCents: plan.value.preview.reversedChargeCents });
   });
 }

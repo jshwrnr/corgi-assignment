@@ -128,3 +128,39 @@ test("correction guards", async () => {
   await cancelPolicyForTest(db, policyId);
   expect(await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-10-25", 112110), later)).toMatchObject({ ok: false, error: { code: "policy_cancelled" } });
 });
+
+import { voidEndorsement } from "./endorsements";
+
+const remove = (policyId: string, lineId: string, expectedChargeEntryId: string, over = {}) => ({
+  policyId, coverageLineId: lineId, reason: "Customer never asked for cyber", expectedChargeEntryId, idempotencyKey: crypto.randomUUID(), ...over,
+});
+
+test("void reverses the charge in force and marks the line removed", async () => {
+  const { db, broker, policyId, lineId, chargeId } = await withCyber();
+  const r = await voidEndorsement(db, broker, remove(policyId, lineId, chargeId), later);
+  expect(r).toEqual({ ok: true, value: { reversedChargeCents: 109808 } });
+  const snap = await loadPolicySnapshot(db, policyId);
+  expect(snap!.lines.find((l) => l.id === lineId)!.status).toBe("voided");
+  expect(snap!.entries.at(-1)).toMatchObject({ type: "void_reversal", amountCents: -109808, reversesEntryId: chargeId });
+  expect(computeBalance(snap!.entries).balanceCents).toBe(180000);
+  const [ev] = await db.select().from(policyEvents).where(eq(policyEvents.type, "endorsement_voided"));
+  expect(ev).toMatchObject({ reason: "Customer never asked for cyber", before: { coverageCode: "cyber", chargeCents: 109808 } });
+});
+
+test("after a void the same coverage can be added again; voiding twice is refused", async () => {
+  const { db, broker, policyId, lineId, chargeId } = await withCyber();
+  await voidEndorsement(db, broker, remove(policyId, lineId, chargeId), later);
+  expect(await voidEndorsement(db, broker, remove(policyId, lineId, chargeId), later)).toMatchObject({ ok: false, error: { code: "already_voided" } });
+  const again = await addEndorsement(db, broker, add(policyId, { effectiveOn: "2026-12-01", expectedChargeCents: 99945 }), later);
+  expect(again.ok).toBe(true);
+});
+
+test("void guards", async () => {
+  const { db, broker, customerId, policyId, lineId, chargeId } = await withCyber();
+  expect(await voidEndorsement(db, broker, remove(policyId, lineId, crypto.randomUUID()), later)).toMatchObject({ ok: false, error: { code: "stale_preview" } });
+  expect(await voidEndorsement(db, broker, remove(policyId, lineId, chargeId, { reason: "x" }), later)).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(await voidEndorsement(db, ownerOf(broker, customerId), remove(policyId, lineId, chargeId), later)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  const snap = await loadPolicySnapshot(db, policyId);
+  const gl = snap!.lines.find((l) => l.coverageCode === "gl")!;
+  expect(await voidEndorsement(db, broker, remove(policyId, gl.id, chargeId), later)).toMatchObject({ ok: false, error: { code: "cannot_void_base" } });
+});

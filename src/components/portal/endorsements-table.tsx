@@ -12,6 +12,7 @@ import { describeEventForCustomer } from "@/domain/customer-copy";
 import { formatDate } from "@/domain/dates";
 import { ENDORSEMENT_TAGS, type EndorsementRow } from "./endorsement-rows";
 import { PolicyLink } from "./policy-link";
+import { TableCard } from "@/components/table-card";
 
 /** Every change to the business's policies in one table; a row opens the full explanation. */
 export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: EndorsementRow[]; coverageHref: string; replaceNav?: boolean }) {
@@ -20,7 +21,7 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
 
   return (
     <>
-      <div className="rounded-2xl bg-card p-2">
+      <TableCard>
         <Table>
           <TableHeader>
             <TableRow>
@@ -64,7 +65,7 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
             })}
           </TableBody>
         </Table>
-      </div>
+      </TableCard>
 
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent className="sm:max-w-lg">

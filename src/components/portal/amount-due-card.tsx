@@ -17,11 +17,11 @@ export function AmountDueCard({ view, readOnly, compact, billingHref, replaceNav
   const processing = view.payments.find((p) => p.direction === "in" && p.status === "processing");
 
   return (
-    <section className="space-y-4 rounded-2xl bg-card p-6">
+    <section className="space-y-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">{title}</p>
-          <p className={cn("font-heading text-4xl font-medium", isCredit ? "text-success" : balance.amountDueCents > 0 ? "text-primary" : undefined)}>
+          <p className={cn("text-4xl font-semibold tracking-tight", isCredit ? "text-success" : balance.amountDueCents > 0 ? "text-primary" : undefined)}>
             <Money cents={amount} />
           </p>
           {isCredit && <p className="mt-1 max-w-md text-sm text-muted-foreground">{creditNote(view.snapshot.status)}</p>}
@@ -35,7 +35,7 @@ export function AmountDueCard({ view, readOnly, compact, billingHref, replaceNav
           <PayButton policyId={view.snapshot.id} amountCents={balance.amountDueCents} />
         )}
         {compact && billingHref && (
-          <Button asChild variant="surface">
+          <Button asChild variant="outline">
             <Link href={billingHref} replace={replaceNav}>
               See statement
             </Link>

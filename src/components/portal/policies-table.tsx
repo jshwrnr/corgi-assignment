@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { COVERAGES } from "@/domain/catalog";
 import { formatDate } from "@/domain/dates";
 import type { PolicyView } from "@/server/services/policy-view";
+import { TableCard } from "@/components/table-card";
 
 const coverageNames = (p: PolicyView) =>
   p.snapshot.lines
@@ -17,7 +18,7 @@ const coverageNames = (p: PolicyView) =>
  */
 export function PoliciesTable({ policies, sectionHref, show, replace }: { policies: PolicyView[]; sectionHref: string; show: "coverage" | "balance"; replace?: boolean }) {
   return (
-    <div className="rounded-2xl bg-card p-2">
+    <TableCard>
       <Table>
         <TableHeader>
           <TableRow>
@@ -52,6 +53,6 @@ export function PoliciesTable({ policies, sectionHref, show, replace }: { polici
           ))}
         </TableBody>
       </Table>
-    </div>
+    </TableCard>
   );
 }

@@ -26,7 +26,7 @@ export function CheckoutReturn({ waiting }: { waiting: boolean }) {
 
   if (checkout === "success") {
     return (
-      <div className="flex items-start gap-3 rounded-2xl bg-success/10 p-4 text-sm text-success">
+      <div className="flex items-start gap-3 rounded-xl bg-success/10 p-4 text-sm text-success">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
         <p>{waiting ? "Thanks! We're confirming your payment with Stripe — this page updates on its own." : "Thanks! Your payment is confirmed and on your statement below."}</p>
       </div>
@@ -34,7 +34,7 @@ export function CheckoutReturn({ waiting }: { waiting: boolean }) {
   }
   if (checkout === "cancelled") {
     return (
-      <div className="flex items-start gap-3 rounded-2xl bg-muted p-4 text-sm text-muted-foreground">
+      <div className="flex items-start gap-3 rounded-xl bg-muted p-4 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" />
         <p>No payment was taken. You can pay whenever you're ready.</p>
       </div>

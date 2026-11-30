@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="flex min-h-[60svh] items-center justify-center p-6">
-      <div className="max-w-md space-y-3 rounded-2xl bg-card p-8 text-center">
+      <div className="max-w-md space-y-3 rounded-xl bg-card p-8 ring-1 ring-foreground/10 text-center">
         <h1 className="page-title">
           Something went wrong
         </h1>

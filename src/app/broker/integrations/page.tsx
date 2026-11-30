@@ -11,6 +11,7 @@ import { requireUser } from "@/server/auth/current-user";
 import { demoInbox } from "@/server/email/resend-mailer";
 import { listIntegrationEvents } from "@/server/services/evidence";
 import { EventPayloadDialog } from "./event-payload-dialog";
+import { TableCard } from "@/components/table-card";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -32,7 +33,7 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
     <>
       <PageTitle title="Integrations" description="Every Stripe webhook received and every email sent through Resend — the record behind each payment, refund and notice." />
       {!demoInbox() && (
-        <p className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">Emails are switched off: EMAIL_TO_OVERRIDE isn't set on this deployment, so no Resend sends will appear below.</p>
+        <p className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive">Emails are switched off: EMAIL_TO_OVERRIDE isn't set on this deployment, so no Resend sends will appear below.</p>
       )}
       <nav className="flex w-fit gap-1 rounded-full bg-card p-1 text-sm">
         {tabs.map((t) => (
@@ -45,7 +46,7 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
       {events.length === 0 ? (
         <EmptyState icon={Plug} title="No events yet." description="Payments, refunds and emails will be logged here as they happen." />
       ) : (
-        <div className="rounded-2xl bg-card p-2">
+        <TableCard>
           <Table>
             <TableHeader>
               <TableRow>
@@ -104,7 +105,7 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
               })}
             </TableBody>
           </Table>
-        </div>
+        </TableCard>
       )}
     </>
   );

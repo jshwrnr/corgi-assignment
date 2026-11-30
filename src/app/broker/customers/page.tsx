@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { requireUser } from "@/server/auth/current-user";
 import { listCustomers } from "@/server/services/customers";
 import { AddCustomerDialog } from "./add-customer-dialog";
+import { TableCard } from "@/components/table-card";
 
 export const metadata: Metadata = { title: "Customers" };
 
@@ -29,7 +30,7 @@ export default async function CustomersPage() {
           description="Add a business you insure and we'll create their login so they can see their coverage and pay."
         />
       ) : (
-        <div className="rounded-2xl bg-card p-2">
+        <TableCard>
           <Table>
             <TableHeader>
               <TableRow>
@@ -52,7 +53,7 @@ export default async function CustomersPage() {
                     <Button asChild variant="ghost" size="sm">
                       <Link href={`/broker/customers/${c.id}/view/coverage`}>View as customer</Link>
                     </Button>
-                    <Button asChild variant="surface" size="sm">
+                    <Button asChild variant="outline" size="sm">
                       <Link href={`/broker/policies/new?customerId=${c.id}`}>Issue policy</Link>
                     </Button>
                   </TableCell>
@@ -60,7 +61,7 @@ export default async function CustomersPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableCard>
       )}
     </>
   );

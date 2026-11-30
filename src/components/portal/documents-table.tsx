@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SentEmail } from "@/server/services/evidence";
 import { PolicyLink } from "./policy-link";
+import { TableCard } from "@/components/table-card";
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
@@ -17,7 +18,7 @@ export function DocumentsTable({ emails, coverageHref, replaceNav }: { emails: S
 
   return (
     <>
-      <div className="rounded-2xl bg-card p-2">
+      <TableCard>
         <Table>
           <TableHeader>
             <TableRow>
@@ -47,7 +48,7 @@ export function DocumentsTable({ emails, coverageHref, replaceNav }: { emails: S
             ))}
           </TableBody>
         </Table>
-      </div>
+      </TableCard>
 
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent className="sm:max-w-2xl">

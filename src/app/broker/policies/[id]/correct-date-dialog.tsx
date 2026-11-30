@@ -98,15 +98,15 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Recorded</p>
             <p className="font-medium">{formatDate(oldDate)}</p>
             <p className="text-muted-foreground">{daysBetween(oldDate, snapshot.endOn)} days of cover</p>
-            <p className="font-heading text-xl">{current ? <Money cents={current.amountCents} /> : "—"}</p>
+            <p className="text-xl font-semibold tracking-tight">{current ? <Money cents={current.amountCents} /> : "—"}</p>
             {current && <p className="text-xs text-muted-foreground">{current.explanation.text}</p>}
           </div>
           <ArrowRight className="hidden size-5 self-center text-muted-foreground sm:block" />
-          <div className={cn("space-y-1 rounded-xl border p-4 text-sm", p && "border-primary/40 bg-primary/5")}>
+          <div className={cn("space-y-1 rounded-xl border p-4 text-sm", p && "border-foreground/30 bg-muted/60")}>
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Corrected</p>
             <p className="font-medium">{tryFormatDate(newDate, formatDate(oldDate))}</p>
             <p className="text-muted-foreground">{p ? `${daysBetween(p.newEffectiveOn, snapshot.endOn)} days of cover` : "Pick a different date"}</p>
-            <p className="font-heading text-xl">{p ? <Money cents={p.newChargeCents} /> : "—"}</p>
+            <p className="text-xl font-semibold tracking-tight">{p ? <Money cents={p.newChargeCents} /> : "—"}</p>
             {newEntry && <p className="text-xs text-muted-foreground">{newEntry.explanation.text}</p>}
           </div>
         </div>
@@ -115,7 +115,7 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-muted p-4">
               <p className="text-sm text-muted-foreground">Net change</p>
-              <p className={cn("font-heading text-3xl font-medium", p.netCents > 0 ? "text-primary" : p.netCents < 0 ? "text-success" : undefined)}>
+              <p className={cn("text-3xl font-semibold tracking-tight", p.netCents > 0 ? "text-primary" : p.netCents < 0 ? "text-success" : undefined)}>
                 <Money cents={p.netCents} signed />
               </p>
               <p className="text-xs text-muted-foreground">

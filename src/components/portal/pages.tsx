@@ -92,9 +92,9 @@ function TotalDue({ policies }: { policies: PolicyView[] }) {
   const owing = policies.filter((p) => p.balance.amountDueCents > 0).length;
   const creditCents = policies.reduce((sum, p) => sum + p.balance.creditCents, 0);
   return (
-    <section className="rounded-2xl bg-card p-6">
+    <section className="rounded-xl bg-card p-5 ring-1 ring-foreground/10">
       <p className="text-sm text-muted-foreground">{dueCents > 0 ? "Total due" : "You're all paid up"}</p>
-      <p className={cn("font-heading text-4xl font-medium", dueCents > 0 && "text-primary")}>
+      <p className={cn("text-4xl font-semibold tracking-tight", dueCents > 0 && "text-primary")}>
         <Money cents={dueCents} />
       </p>
       <p className="mt-1 text-sm text-muted-foreground">

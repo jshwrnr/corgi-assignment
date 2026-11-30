@@ -10,6 +10,7 @@ import { db } from "@/db";
 import { formatDate } from "@/domain/dates";
 import { requireUser } from "@/server/auth/current-user";
 import { listPolicies } from "@/server/services/policies";
+import { TableCard } from "@/components/table-card";
 
 export const metadata: Metadata = { title: "Policies" };
 
@@ -34,7 +35,7 @@ export default async function PoliciesPage() {
           description="Issue a policy for a customer and it'll show up here, with its coverage, charges and history."
         />
       ) : (
-        <div className="rounded-2xl bg-card p-2">
+        <TableCard>
           <Table>
             <TableHeader>
               <TableRow>
@@ -67,7 +68,7 @@ export default async function PoliciesPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableCard>
       )}
     </>
   );

@@ -36,9 +36,9 @@ export default async function LoginPage() {
       <div className="w-full max-w-md space-y-6">
         <div className="flex items-center gap-2.5">
           <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">P</div>
-          <span className="font-heading text-lg font-medium">Policyline</span>
+          <span className="text-lg font-semibold tracking-tight">Policyline</span>
         </div>
-        <div className="rounded-2xl bg-card p-8">
+        <div className="rounded-xl bg-card p-8 ring-1 ring-foreground/10">
           <h1 className="page-title">
             Welcome back
           </h1>

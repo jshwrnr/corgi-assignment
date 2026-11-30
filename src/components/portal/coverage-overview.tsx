@@ -8,11 +8,11 @@ export function CoverageOverview({ view }: { view: PolicyView }) {
   const { snapshot } = view;
   const active = snapshot.status === "active";
   return (
-    <section className="space-y-5 rounded-2xl bg-card p-6">
+    <section className="space-y-5 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">Commercial General Liability · {view.policyNumber}</p>
-          <p className="font-heading text-xl font-medium">
+          <p className="text-xl font-semibold tracking-tight">
             {formatDate(snapshot.startOn)} → {formatDate(snapshot.endOn)}
           </p>
           <p className="text-sm text-muted-foreground">{daysBetween(snapshot.startOn, snapshot.endOn)} days of cover</p>

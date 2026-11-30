@@ -44,7 +44,7 @@ _To be filled in as the UI lands._
 | | Status |
 | --- | --- |
 | Neon Postgres | Live |
-| Stripe (test mode): payments, webhooks, refunds | _Milestone 4_ |
+| Stripe (test mode): Checkout payments (card + US bank account), signed webhooks, refunds | **Live** (sandbox) |
 | Resend: emails | _Milestone 5_ |
 | Demo clock, seeded users and pricing | Simulated |
 

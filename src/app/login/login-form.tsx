@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ChevronRight } from "lucide-react";
@@ -21,6 +21,8 @@ export type DemoLogin = { role: string; name: string; hint: string; email: strin
 
 export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
   const [demoOpen, setDemoOpen] = useState(false);
+  /** Set when a demo account is picked: log in once the modal has finished closing, so the user sees it close first. */
+  const loginAfterClose = useRef(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
@@ -37,6 +39,7 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
     form.setValue("email", a.email, { shouldValidate: true });
     form.setValue("password", a.password, { shouldValidate: true });
     setServerError(null);
+    loginAfterClose.current = true;
     setDemoOpen(false);
   };
 
@@ -72,15 +75,24 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
         or
         <span className="h-px flex-1 bg-border" />
       </div>
-      <Button type="button" variant="surface" size="lg" className="mt-6 w-full" onClick={() => setDemoOpen(true)}>
+      <Button type="button" variant="surface" size="lg" className="mt-6 w-full" disabled={pending} onClick={() => setDemoOpen(true)}>
         Choose demo account
       </Button>
 
       <Dialog open={demoOpen} onOpenChange={setDemoOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent
+          className="sm:max-w-md"
+          // Radix calls this after the close animation, once the modal is gone: start the login then.
+          onCloseAutoFocus={(e) => {
+            if (!loginAfterClose.current) return;
+            loginAfterClose.current = false;
+            e.preventDefault();
+            void onSubmit();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Choose a demo account</DialogTitle>
-            <DialogDescription>We&apos;ll fill in the email and password for you. All customers are fictional.</DialogDescription>
+            <DialogDescription>We&apos;ll fill in the email and password and log you in. All customers are fictional.</DialogDescription>
           </DialogHeader>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {accounts.map((a) => (

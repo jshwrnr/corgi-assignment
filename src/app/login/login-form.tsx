@@ -4,7 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ChevronRight, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { loginAction } from "@/server/auth/actions";
@@ -15,7 +17,10 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function LoginForm({ accounts }: { accounts: { label: string; email: string; password: string }[] }) {
+export type DemoLogin = { role: string; name: string; hint: string; email: string; password: string };
+
+export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
+  const [demoOpen, setDemoOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
@@ -28,10 +33,11 @@ export function LoginForm({ accounts }: { accounts: { label: string; email: stri
     });
   });
 
-  const fill = (a: { email: string; password: string }) => {
+  const fill = (a: DemoLogin) => {
     form.setValue("email", a.email, { shouldValidate: true });
     form.setValue("password", a.password, { shouldValidate: true });
     setServerError(null);
+    setDemoOpen(false);
   };
 
   const { errors } = form.formState;
@@ -61,24 +67,44 @@ export function LoginForm({ accounts }: { accounts: { label: string; email: stri
         </FieldGroup>
       </form>
 
-      <div className="mt-6 rounded-xl bg-muted p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Demo accounts</p>
-        <ul className="mt-2 space-y-2">
-          {accounts.map((a) => (
-            <li key={a.email} className="flex items-center justify-between gap-3 text-sm">
-              <div className="min-w-0">
-                <p className="font-medium">{a.label}</p>
-                <p className="truncate text-muted-foreground">
-                  {a.email} · <span className="font-mono text-xs">{a.password}</span>
-                </p>
-              </div>
-              <Button type="button" variant="surface" size="sm" onClick={() => fill(a)}>
-                Use
-              </Button>
-            </li>
-          ))}
-        </ul>
+      <div className="mt-6 flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        or
+        <span className="h-px flex-1 bg-border" />
       </div>
+      <Button type="button" variant="surface" className="mt-6 w-full" onClick={() => setDemoOpen(true)}>
+        <UserRound /> Log in with a demo account
+      </Button>
+
+      <Dialog open={demoOpen} onOpenChange={setDemoOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Choose a demo account</DialogTitle>
+            <DialogDescription>We&apos;ll fill in the email and password for you. All customers are fictional.</DialogDescription>
+          </DialogHeader>
+          <ul className="-mx-2 space-y-1">
+            {accounts.map((a) => (
+              <li key={a.email}>
+                <button
+                  type="button"
+                  onClick={() => fill(a)}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{a.role}</p>
+                    <p className="truncate text-sm font-medium">{a.name}</p>
+                    <p className="truncate text-sm text-muted-foreground">{a.hint}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {a.email} · <span className="font-mono">{a.password}</span>
+                    </p>
+                  </div>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

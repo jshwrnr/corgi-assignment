@@ -1,0 +1,30 @@
+# Decision log
+
+Dated, newest last. Times are Asia/Jerusalem. Each entry: what I decided, and why.
+
+## Mon 30 Nov 2026
+
+- **08:50 — Track 1, Policy administration.** It's the track where the money is hardest to get right (proration, corrections, refunds), which is where I want to spend the 48 hours.
+- **08:55 — Stack: Next.js (App Router) + TypeScript strict, Tailwind + shadcn/ui, Postgres on Neon via Drizzle, Zod, Vitest, deployed on Vercel.** One repo for UI and API, typed end to end, and it matches the stack Corgi lists in its postings.
+- **09:00 — Integrations: Stripe (test mode) for payments and refunds, Resend for email.** Both directly serve the core workflow (collect premium, refund on cancellation, tell the customer what changed). I considered Vercel Labs' local Stripe emulator but chose real test mode: the brief asks for sandbox integrations, and an emulator would count as simulated.
+- **09:05 — Money is integer cents everywhere; rounding is half-up, once per ledger entry, with integer arithmetic.** Floats and money don't mix, and rounding once per entry makes every line on the statement reproducible by hand.
+- **09:05 — An append-only ledger is the only source of financial truth.** Balances, amounts due and statements are computed from it, never stored. Nothing financial is ever updated or deleted.
+- **09:05 — Sign convention: positive = the customer owes more** (charges, refunds paid out), **negative = the customer owes less** (payments, credits, reversals). Balance > 0 is the amount due; balance < 0 is a credit.
+- **09:10 — Proration is daily.** Term is start (inclusive) to end (exclusive). The annual premium is spread over the 12 months starting on the policy's start date (`yearDays`, 365 or 366), so `charge = round(annual × coveredDays / yearDays)`. A full 12-month term costs exactly the annual premium, leap years included.
+- **09:10 — Term length: the broker picks start and end dates** (the brief says so); the end date defaults to 12 months later and can be shortened. Max 12 months.
+- **09:15 — Pricing: one product, Commercial General Liability, with a fixed price list.** General Liability $1,800/yr (base, required), Hired & Non-Owned Auto $420/yr, Cyber add-on $1,200/yr, Increased Limits $600/yr. Limits and deductibles are shown but don't affect price. The brief asks for a simple model; a rating engine is out of scope.
+- **09:20 — Mid-term changes are "endorsements"** (Corgi's own term), charged from their effective date to policy end.
+- **09:25 — Corrections never edit history.** Changing an endorsement's effective date posts a reversal of the charge currently in force plus a new charge from the corrected date, both linked to one event with a reason. It works in both directions and can be repeated (it always reverses the latest charge, never the original twice). This mirrors how policy systems handle out-of-sequence endorsements (Guidewire, Salesforce Insurance).
+- **09:25 — Broker can also void an endorsement added by mistake** (a full reversal). A wrong *policy* start date is not fixable in place: industry practice is cancel and rewrite, so that's documented, not built.
+- **09:30 — Overpayment becomes an account credit, not an automatic refund.** If a correction leaves the customer having paid more than they owe, the credit sits on the account, pays future charges automatically, and the broker can refund it through Stripe. Any credit left at cancellation is refunded automatically. This follows how carrier billing systems treat "unapplied funds" (Guidewire BillingCenter) and state rules such as Illinois 50 IAC 3113.60 (credit shown on the next statement, refunded if not used).
+- **09:30 — Pay in full only.** The brief doesn't ask for installments, and they would muddy the correction math. Listed under "what I'd build next".
+- **09:35 — Cancellation is pro-rata on the unearned premium of each coverage's charge in force**, as of the cancellation date. If that leaves a credit, it's refunded through Stripe, split across payments newest first. If the customer hadn't paid, the earned part stays due. Short-rate (a penalty for cancelling early) is the common alternative and is documented, not implemented.
+- **09:35 — Only succeeded payments enter the ledger.** Pending and failed payments are shown with status badges but don't change the balance. Pay is disabled while a payment is processing, so it can't be paid twice.
+- **09:40 — Demo clock.** A broker-settable "as of" date (shown in the header) lets the "three weeks later" scenario be shown live. Each ledger entry records both its business date and its real creation time. Proration never depends on the clock.
+- **09:40 — One shared demo, with a "Reset demo" button.** The brief asks for demo credentials for both roles, so reviewers share data; the reset restores the seeded scenario before the debrief.
+- **09:45 — Creating a customer creates their login** (credentials shown once to the broker), standing in for the email invite a real broker portal would send. A broker-only **"View as customer"** shows the policyholder's screens read-only.
+- **09:45 — Roles follow the brief: Broker and Policyholder.** Corgi itself sells direct, without brokers, but the brief defines a broker role.
+- **09:50 — Look and feel follows Corgi's portal (shadcn inset sidebar, light gray background, white rounded cards, one orange accent) without its name, logo or illustrations.** App name: Policyline.
+- **10:00 — Next.js 16's Cache Components are turned off.** Every page shows ledger-derived money that must be read fresh on each request; caching would add risk for no benefit on an authenticated dashboard.
+- **10:00 — "Today" is computed in US Eastern time** (`America/New_York`) because the customers are US businesses. All coverage dates are plain calendar dates (no time zone) so they can't shift by a day between browser and server.
+- **10:05 — Sessions are a signed (HS256) httpOnly cookie with hashed passwords**, not a hosted auth provider. Two seeded demo roles don't justify the extra integration.

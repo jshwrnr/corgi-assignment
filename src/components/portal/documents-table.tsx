@@ -61,14 +61,9 @@ export function DocumentsTable({ emails, coverageHref, replaceNav }: { emails: S
                   {open.policyNumber && <> · {open.policyNumber}</>}
                 </DialogDescription>
               </DialogHeader>
-              <div className="max-h-[60vh] overflow-y-auto rounded-xl bg-muted p-4">
+              <div className="max-h-[60vh] overflow-y-auto rounded-xl border bg-background p-4">
                 <pre className="whitespace-pre-wrap font-sans text-sm">{open.text}</pre>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Sent to {open.intendedTo ?? "you"}
-                {open.deliveredTo && open.deliveredTo !== open.intendedTo && <> (delivered to the demo inbox, since demo customers have fictional addresses)</>} through Resend · message{" "}
-                <span className="font-mono">{open.messageId}</span>
-              </p>
             </>
           )}
         </DialogContent>

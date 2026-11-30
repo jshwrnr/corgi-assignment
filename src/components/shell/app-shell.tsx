@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/sidebar";
 import type { CalendarDate } from "@/domain/dates";
 import { logoutAction } from "@/server/auth/actions";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { AsOfChip } from "./as-of-chip";
 import { NAVS, type NavKey } from "./nav";
 
@@ -115,7 +116,7 @@ export function AppShell({ navKey, orgName, roleLabel, user, asOf, children }: A
   const current = nav.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-svh overflow-hidden">
       <Sidebar variant="inset">
         <SidebarHeader>
           <SidebarMenu>
@@ -157,16 +158,20 @@ export function AppShell({ navKey, orgName, roleLabel, user, asOf, children }: A
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset className="bg-background">
+      {/* The window never scrolls: only the content area below the header does, with an overlay scrollbar,
+          so page width doesn't jump between scrollable and short pages. */}
+      <SidebarInset className="min-h-0 overflow-hidden bg-background">
         <header className="flex h-16 shrink-0 items-center gap-2 px-4">
           <SidebarTrigger className="-ml-1" />
           <div className="ml-auto flex items-center gap-2">
             <AsOfChip date={asOf.date} isOverride={asOf.isOverride} canChange={navKey === "broker"} />
           </div>
         </header>
-        <div className="flex-1 p-4 md:p-6">
-          <div className="mx-auto w-full max-w-5xl space-y-6">{children}</div>
-        </div>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="p-4 md:p-6">
+            <div className="mx-auto w-full max-w-5xl space-y-6">{children}</div>
+          </div>
+        </ScrollArea>
       </SidebarInset>
     </SidebarProvider>
   );

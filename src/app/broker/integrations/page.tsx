@@ -64,6 +64,8 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
                       {e.provider === "stripe" ? "Stripe" : "Resend"}
                     </Badge>
                     <span className="font-mono text-xs">{e.type}</span>
+                    {e.eventId.startsWith("evt_seed_") && <Badge variant="outline">Seeded demo data</Badge>}
+                    {e.type === "email.failed" && <span className="text-xs text-destructive">{String((e.payload as { error?: unknown })?.error ?? "")}</span>}
                     {e.policyNumber && e.policyId && (
                       <Link href={`/broker/policies/${e.policyId}`} className="text-xs text-primary hover:underline">
                         {e.policyNumber}

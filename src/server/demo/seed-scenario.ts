@@ -1,0 +1,125 @@
+import { and, eq, like } from "drizzle-orm";
+import {
+  coverageLines,
+  customers,
+  idempotencyKeys,
+  integrationEvents,
+  ledgerEntries,
+  payments,
+  policies,
+  policyEvents,
+  settings,
+  users,
+} from "@/db/schema";
+import type { CalendarDate } from "@/domain/dates";
+import { err, ok, type Result } from "@/domain/result";
+import { DEMO_ACCOUNTS, DEMO_AS_OF, DEMO_CUSTOMERS } from "@/lib/demo-accounts";
+import { hashPassword } from "../auth/password";
+import type { SessionUser } from "../auth/session";
+import type { AppDb } from "../db-types";
+import { cancelPolicy } from "../services/cancellation";
+import { startCheckout } from "../services/checkout";
+import { addEndorsement } from "../services/endorsements";
+import { issuePolicy } from "../services/policies";
+import { refundCredit } from "../services/refunds";
+import { handleStripeEvent } from "../services/stripe-events";
+import type { PaymentsGateway } from "../stripe/gateway";
+
+/**
+ * Seeded payments go through the same webhook handler as real ones, but no Stripe call is made:
+ * every id is marked `seed` so it can't be mistaken for live Stripe evidence.
+ */
+const seedGateway: PaymentsGateway = {
+  async createCheckoutSession() {
+    const id = `cs_seed_${crypto.randomUUID()}`;
+    return { id, url: `/portal/billing?seeded=${id}` };
+  },
+  async expireCheckoutSession() {
+    return "expired";
+  },
+  async createRefund() {
+    return { id: `re_seed_${crypto.randomUUID()}`, status: "succeeded" };
+  },
+};
+
+const key = () => crypto.randomUUID();
+
+function must<T>(r: Result<T>, what: string): T {
+  if (!r.ok) throw new Error(`Seeding failed at "${what}": ${r.error.code} ${r.error.message}`);
+  return r.value;
+}
+
+async function lastPayment(db: AppDb, policyId: string) {
+  const [p] = await db
+    .select()
+    .from(payments)
+    .where(and(eq(payments.policyId, policyId), eq(payments.status, "pending")));
+  if (!p?.stripeCheckoutSessionId) throw new Error("Seeding failed: no pending checkout");
+  return p;
+}
+
+async function seededCheckoutEvent(db: AppDb, owner: SessionUser, policyId: string, asOf: CalendarDate, outcome: "paid" | "declined") {
+  must(await startCheckout(db, seedGateway, owner, { policyId, idempotencyKey: key() }, { origin: "" }), "checkout");
+  const p = await lastPayment(db, policyId);
+  const pi = `pi_seed_${crypto.randomUUID().slice(0, 8)}`;
+  const metadata = { paymentId: p.id, policyId };
+  const event =
+    outcome === "paid"
+      ? { id: `evt_seed_${key()}`, type: "checkout.session.completed", data: { object: { id: p.stripeCheckoutSessionId, payment_status: "paid", payment_intent: pi, metadata } } }
+      : { id: `evt_seed_${key()}`, type: "payment_intent.payment_failed", data: { object: { id: pi, metadata, last_payment_error: { message: "Your card was declined." } } } };
+  await handleStripeEvent(db, event, { asOf });
+}
+
+/** The three demo businesses (spec §8.1), built through the real services. */
+export async function seedDemo(db: AppDb, broker: SessionUser): Promise<void> {
+  const passwordHash = await hashPassword(DEMO_ACCOUNTS[1].password);
+  const owners: Record<string, SessionUser> = {};
+  const customerIds: Record<string, string> = {};
+  for (const c of DEMO_CUSTOMERS) {
+    const [row] = await db.insert(customers).values({ businessName: c.businessName, contactName: c.contactName, email: c.email }).returning({ id: customers.id });
+    const [u] = await db
+      .insert(users)
+      .values({ email: c.email, name: c.contactName, role: "owner", customerId: row!.id, passwordHash })
+      .returning();
+    customerIds[c.key] = row!.id;
+    owners[c.key] = { userId: u!.id, role: "owner", customerId: row!.id, name: u!.name, email: u!.email };
+  }
+
+  // 1. Maple & Rye — the debrief: GL paid, Cyber from Nov 1 paid; three weeks later, not yet corrected.
+  const maple = must(await issuePolicy(db, broker, { customerId: customerIds.maple!, startOn: "2026-10-01", endOn: "2027-10-01", addOns: [], idempotencyKey: key() }, { asOf: "2026-10-01" }), "maple issue");
+  await seededCheckoutEvent(db, owners.maple!, maple.policyId, "2026-10-01", "paid");
+  must(await addEndorsement(db, broker, { policyId: maple.policyId, coverageCode: "cyber", effectiveOn: "2026-11-01", expectedChargeCents: 109808, idempotencyKey: key() }, { asOf: "2026-11-01" }), "maple cyber");
+  await seededCheckoutEvent(db, owners.maple!, maple.policyId, "2026-11-01", "paid");
+
+  // 2. Brightside — card declined, premium still due.
+  const bright = must(await issuePolicy(db, broker, { customerId: customerIds.brightside!, startOn: "2026-10-01", endOn: "2027-10-01", addOns: [], idempotencyKey: key() }, { asOf: "2026-10-01" }), "brightside issue");
+  await seededCheckoutEvent(db, owners.brightside!, bright.policyId, "2026-10-02", "declined");
+
+  // 3. Harbor Point — paid, then cancelled from Jan 1 with the unearned premium refunded.
+  const harbor = must(await issuePolicy(db, broker, { customerId: customerIds.harbor!, startOn: "2026-10-01", endOn: "2027-10-01", addOns: ["hnoa"], idempotencyKey: key() }, { asOf: "2026-10-01" }), "harbor issue");
+  await seededCheckoutEvent(db, owners.harbor!, harbor.policyId, "2026-10-01", "paid");
+  const cancelled = must(await cancelPolicy(db, broker, { policyId: harbor.policyId, cancelOn: "2027-01-01", reason: "Studio moved to a new owner; new policy written", expectedTotalCreditCents: 134630 + 31414, idempotencyKey: key() }, { asOf: "2026-11-15" }), "harbor cancel");
+  must(await refundCredit(db, seedGateway, broker, { policyId: harbor.policyId, expectedCreditCents: cancelled.refundDueCents, idempotencyKey: key() }, { asOf: "2026-11-15" }), "harbor refund");
+
+  await db.insert(settings).values({ id: 1, asOfOn: DEMO_AS_OF }).onConflictDoUpdate({ target: settings.id, set: { asOfOn: DEMO_AS_OF, updatedAt: new Date() } });
+}
+
+/** Broker-only: wipe all policy data (keeping the integration log) and seed the demo again. */
+export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{ seeded: true }>> {
+  if (actor.role !== "broker") return err("forbidden", "Only brokers can reset the demo.");
+  await db.transaction(async (tx) => {
+    await tx.delete(ledgerEntries);
+    await tx.delete(idempotencyKeys);
+    await tx.delete(payments);
+    await tx.delete(policyEvents);
+    await tx.delete(coverageLines);
+    await tx.delete(policies);
+    await tx.delete(users).where(eq(users.role, "owner"));
+    await tx.delete(customers);
+    // Seeded (fake) Stripe events are noise; real Stripe and Resend events stay as evidence.
+    await tx.delete(integrationEvents).where(like(integrationEvents.eventId, "evt_seed_%"));
+    await tx.update(settings).set({ asOfOn: null });
+  });
+  await seedDemo(db, actor);
+  return ok({ seeded: true });
+}

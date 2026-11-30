@@ -4,6 +4,7 @@ import { formatDate } from "@/domain/dates";
 import { requireUser } from "@/server/auth/current-user";
 import { getAsOfDate } from "@/server/settings";
 import { DemoClockForm } from "./demo-clock-form";
+import { ResetDemo } from "./reset-demo";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -26,6 +27,16 @@ export default async function SettingsPage() {
           {asOf.isOverride ? " (demo clock set)." : " (real date)."}
         </p>
         <DemoClockForm asOf={asOf.date} isOverride={asOf.isOverride} />
+      </section>
+      <section className="space-y-4 rounded-2xl bg-card p-6">
+        <div className="space-y-1">
+          <h2 className="font-heading text-lg font-medium">Demo data</h2>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Three businesses are ready to try: <strong>Maple &amp; Rye</strong> (the debrief — policy and Cyber add-on paid, three weeks later, not yet corrected), <strong>Brightside Coffee</strong> (card
+            declined, premium due) and <strong>Harbor Point Studio</strong> (cancelled with a refund). Reset puts everything back, including the demo clock (Nov 22, 2026).
+          </p>
+        </div>
+        <ResetDemo />
       </section>
     </>
   );

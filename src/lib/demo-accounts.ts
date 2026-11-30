@@ -11,3 +11,13 @@ export const DEMO_CUSTOMER = {
 } as const;
 
 export const BROKERAGE_NAME = "Harbor Lane Insurance";
+
+/** Seeded businesses (fictional). All owners use the demo owner password. */
+export const DEMO_CUSTOMERS = [
+  { key: "maple", businessName: "Maple & Rye Bakery LLC", contactName: "Sam Ortiz", email: "owner@mapleandrye.test" },
+  { key: "brightside", businessName: "Brightside Coffee Co.", contactName: "Ava Chen", email: "owner@brightside.test" },
+  { key: "harbor", businessName: "Harbor Point Studio", contactName: "Noa Brennan", email: "owner@harborpoint.test" },
+] as const;
+
+/** The demo clock after seeding: "three weeks later" than the Cyber endorsement. */
+export const DEMO_AS_OF = "2026-11-22";

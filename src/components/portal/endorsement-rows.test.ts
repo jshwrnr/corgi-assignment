@@ -14,12 +14,12 @@ test("rows span every policy, skip non-endorsement events, newest first", () => 
   const portal = {
     customer: { id: "c", businessName: "B", contactName: "C", email: "e" },
     policies: [
-      { policyNumber: "PL-1", events: [ev("a", "policy_issued", "2026-10-01T00:00:00Z"), ev("b", "endorsement_added", "2026-11-01T00:00:00Z")] },
-      { policyNumber: "PL-2", events: [ev("c", "endorsement_corrected", "2026-11-22T00:00:00Z")] },
+      { snapshot: { id: "p1" }, policyNumber: "PL-1", events: [ev("a", "policy_issued", "2026-10-01T00:00:00Z"), ev("b", "endorsement_added", "2026-11-01T00:00:00Z")] },
+      { snapshot: { id: "p2" }, policyNumber: "PL-2", events: [ev("c", "endorsement_corrected", "2026-11-22T00:00:00Z")] },
     ],
   } as unknown as CustomerPortal;
-  expect(endorsementRows(portal).map((r) => [r.event.id, r.policyNumber, r.netCents])).toEqual([
-    ["c", "PL-2", 5],
-    ["b", "PL-1", 100],
+  expect(endorsementRows(portal).map((r) => [r.event.id, r.policyId, r.policyNumber, r.netCents])).toEqual([
+    ["c", "p2", "PL-2", 5],
+    ["b", "p1", "PL-1", 100],
   ]);
 });

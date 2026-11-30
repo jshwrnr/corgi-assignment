@@ -5,11 +5,12 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SentEmail } from "@/server/services/evidence";
+import { PolicyLink } from "./policy-link";
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 /** One row per email; a row opens the email in full. */
-export function DocumentsTable({ emails }: { emails: SentEmail[] }) {
+export function DocumentsTable({ emails, coverageHref, replaceNav }: { emails: SentEmail[]; coverageHref: string; replaceNav?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = emails.find((e) => e.id === openId) ?? null;
 
@@ -36,7 +37,9 @@ export function DocumentsTable({ emails }: { emails: SentEmail[] }) {
                     <span className="truncate">{e.subject}</span>
                   </button>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{e.policyNumber ?? "—"}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {e.policyNumber ? <PolicyLink coverageHref={coverageHref} policyId={e.policyId} policyNumber={e.policyNumber} replace={replaceNav} /> : "—"}
+                </TableCell>
                 <TableCell className="text-right text-muted-foreground">{when(e.sentAt)}</TableCell>
               </TableRow>
             ))}

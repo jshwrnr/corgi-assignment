@@ -1,30 +1,40 @@
 import { ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Money } from "@/components/money";
-import { cn } from "@/lib/utils";
 import { PageTitle } from "@/components/page-title";
-import type { CustomerPortal } from "@/server/services/portal";
-import type { PolicyView } from "@/server/services/policy-view";
 import { CheckoutReturn } from "@/components/payments/checkout-return";
 import { PaymentsList } from "@/components/payments/payments-list";
+import { cn } from "@/lib/utils";
+import type { CustomerPortal } from "@/server/services/portal";
+import type { PolicyView } from "@/server/services/policy-view";
 import { AmountDueCard } from "./amount-due-card";
-import { BillingBreadcrumb } from "./billing-breadcrumb";
 import { CoverageOverview } from "./coverage-overview";
-import { EndorsementsTable } from "./endorsements-table";
 import { endorsementRows } from "./endorsement-rows";
-import { pickPolicy } from "./pick-policy";
-import { PolicyBillingTable } from "./policy-billing-table";
-import { PolicySwitcher } from "./policy-switcher";
+import { EndorsementsTable } from "./endorsements-table";
+import { PoliciesTable } from "./policies-table";
+import { SectionBreadcrumb } from "./section-breadcrumb";
 import { Statement } from "./statement";
 
-/** Page bodies shared by the policyholder portal and the broker's read-only "View as customer". */
+/**
+ * Page bodies shared by the policyholder portal and the broker's read-only "View as customer".
+ *
+ * Coverage and Billing are organised by policy: with several policies the section lists them and each has a sub-page
+ * (`/coverage/[policyId]`, `/billing/[policyId]`) with a "Section › policy" breadcrumb — in the portal header, or inline
+ * in "View as customer", which has no header. With one policy the section *is* that policy's page (no breadcrumb).
+ * Endorsements and Documents are single tables across all policies.
+ */
 interface Props {
   portal: CustomerPortal;
-  policyParam: string | string[] | undefined;
   basePath: string;
   readOnly?: boolean;
   /** Inside the "View as customer" modal: links replace history so closing the modal goes straight back. */
   replaceNav?: boolean;
+}
+
+interface PolicyPageProps extends Omit<Props, "portal"> {
+  view: PolicyView;
+  policyCount: number;
+  inlineBreadcrumb?: boolean;
 }
 
 function NoPolicy() {
@@ -37,20 +47,39 @@ function NoPolicy() {
   );
 }
 
-export function CoverageBody({ portal, policyParam, basePath, readOnly, replaceNav }: Props) {
-  const view = pickPolicy(portal, policyParam);
+/** Title (and inline breadcrumb when asked) for a policy's page in a section. */
+function PolicyPageHeading({ section, view, policyCount, basePath, replaceNav, inlineBreadcrumb, description }: PolicyPageProps & { section: string; description: string }) {
+  const isSubPage = policyCount > 1;
   return (
     <>
-      <PageTitle title="Coverage" description={portal.customer.businessName} />
-      {!view ? (
-        <NoPolicy />
-      ) : (
-        <>
-          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/coverage`} replace={replaceNav} />
-          <CoverageOverview view={view} />
-          <AmountDueCard view={view} readOnly={readOnly} compact billingHref={`${basePath}/billing/${view.snapshot.id}`} replaceNav={replaceNav} />
-        </>
+      {isSubPage && inlineBreadcrumb && (
+        <SectionBreadcrumb section={section} sectionHref={`${basePath}/${section.toLowerCase()}`} policyNumber={view.policyNumber} replace={replaceNav} />
       )}
+      <PageTitle title={isSubPage ? view.policyNumber : section} description={isSubPage ? description : `Policy ${view.policyNumber}. ${description}`} />
+    </>
+  );
+}
+
+const COVERAGE_DESCRIPTION = "What you're covered for, your limits and dates.";
+
+/** Coverage home when the business has several policies: one row per policy with what it covers. */
+export function CoverageListBody({ portal, basePath, replaceNav }: Props) {
+  return (
+    <>
+      <PageTitle title="Coverage" description={COVERAGE_DESCRIPTION} />
+      {portal.policies.length === 0 ? <NoPolicy /> : <PoliciesTable policies={portal.policies} sectionHref={`${basePath}/coverage`} show="coverage" replace={replaceNav} />}
+    </>
+  );
+}
+
+/** One policy's coverage: term, coverages with limits, and a short "what you owe" card linking to its billing. */
+export function CoveragePolicyBody(props: PolicyPageProps) {
+  const { view, basePath, readOnly, replaceNav } = props;
+  return (
+    <>
+      <PolicyPageHeading {...props} section="Coverage" description={COVERAGE_DESCRIPTION} />
+      <CoverageOverview view={view} />
+      <AmountDueCard view={view} readOnly={readOnly} compact billingHref={`${basePath}/billing/${view.snapshot.id}`} replaceNav={replaceNav} />
     </>
   );
 }
@@ -81,11 +110,8 @@ function TotalDue({ policies }: { policies: PolicyView[] }) {
   );
 }
 
-/**
- * Billing home when the business has several policies: the total owed, then one row per policy.
- * With a single policy the route goes straight to that policy's page instead (see `billingHomeRedirect`).
- */
-export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Omit<Props, "policyParam">) {
+/** Billing home when the business has several policies: the total owed, then one row per policy. */
+export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Props) {
   const anyConfirming = portal.policies.some((p) => p.payments.some((x) => x.status === "pending" || x.status === "processing"));
   return (
     <>
@@ -97,31 +123,19 @@ export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Omit
           {/* Stripe Checkout pages opened before billing moved per policy still return here. */}
           {!readOnly && <CheckoutReturn waiting={anyConfirming} />}
           <TotalDue policies={portal.policies} />
-          <PolicyBillingTable policies={portal.policies} billingHref={`${basePath}/billing`} replace={replaceNav} />
+          <PoliciesTable policies={portal.policies} sectionHref={`${basePath}/billing`} show="balance" replace={replaceNav} />
         </>
       )}
     </>
   );
 }
 
-/**
- * One policy's billing: amount due, statement and payments. With several policies it's a sub-page of the list:
- * titled by policy number with a "Billing › policy" breadcrumb (in the portal header; inline in "View as customer",
- * which has no header). With one policy it *is* Billing, so no breadcrumb.
- */
-export function BillingPolicyBody({
-  view,
-  policyCount,
-  basePath,
-  readOnly,
-  replaceNav,
-  inlineBreadcrumb,
-}: Omit<Props, "policyParam" | "portal"> & { view: PolicyView; policyCount: number; inlineBreadcrumb?: boolean }) {
-  const isSubPage = policyCount > 1;
+/** One policy's billing: amount due, statement and payments. */
+export function BillingPolicyBody(props: PolicyPageProps) {
+  const { view, readOnly } = props;
   return (
     <>
-      {isSubPage && inlineBreadcrumb && <BillingBreadcrumb billingHref={`${basePath}/billing`} policyNumber={view.policyNumber} replace={replaceNav} />}
-      <PageTitle title={isSubPage ? view.policyNumber : "Billing"} description={isSubPage ? BILLING_DESCRIPTION : `Policy ${view.policyNumber}. ${BILLING_DESCRIPTION}`} />
+      <PolicyPageHeading {...props} section="Billing" description={BILLING_DESCRIPTION} />
       {!readOnly && <CheckoutReturn waiting={view.payments.some((p) => p.status === "pending" || p.status === "processing")} />}
       <AmountDueCard view={view} readOnly={readOnly} />
       <Statement view={view} />
@@ -131,11 +145,11 @@ export function BillingPolicyBody({
 }
 
 /** Every change across all the business's policies in one table (no policy to pick first). */
-export function EndorsementsBody({ portal }: Pick<Props, "portal"> & Partial<Omit<Props, "portal">>) {
+export function EndorsementsBody({ portal, basePath, replaceNav }: Props) {
   return (
     <>
       <PageTitle title="Endorsements" description="Changes to your policies during their term, and what each one cost." />
-      {portal.policies.length === 0 ? <NoPolicy /> : <EndorsementsTable rows={endorsementRows(portal)} />}
+      {portal.policies.length === 0 ? <NoPolicy /> : <EndorsementsTable rows={endorsementRows(portal)} coverageHref={`${basePath}/coverage`} replaceNav={replaceNav} />}
     </>
   );
 }

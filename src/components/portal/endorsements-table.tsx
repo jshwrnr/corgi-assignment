@@ -11,9 +11,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { describeEventForCustomer } from "@/domain/customer-copy";
 import { formatDate } from "@/domain/dates";
 import { ENDORSEMENT_TAGS, type EndorsementRow } from "./endorsement-rows";
+import { PolicyLink } from "./policy-link";
 
 /** Every change to the business's policies in one table; a row opens the full explanation. */
-export function EndorsementsTable({ rows }: { rows: EndorsementRow[] }) {
+export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: EndorsementRow[]; coverageHref: string; replaceNav?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((r) => r.event.id === openId) ?? null;
 
@@ -40,7 +41,7 @@ export function EndorsementsTable({ rows }: { rows: EndorsementRow[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(({ event, policyNumber, netCents }) => {
+            {rows.map(({ event, policyId, policyNumber, netCents }) => {
               const d = describeEvent(event);
               return (
                 <TableRow key={event.id} className="relative cursor-pointer">
@@ -58,7 +59,9 @@ export function EndorsementsTable({ rows }: { rows: EndorsementRow[] }) {
                       <Badge variant="secondary">{ENDORSEMENT_TAGS[event.type]}</Badge>
                     </button>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{policyNumber}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    <PolicyLink coverageHref={coverageHref} policyId={policyId} policyNumber={policyNumber} replace={replaceNav} />
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(event.effectiveOn)}</TableCell>
                   <TableCell className="text-right">
                     <Money cents={netCents} signed />

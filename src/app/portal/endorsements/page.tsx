@@ -4,7 +4,7 @@ import { loadOwnPortal } from "@/server/portal-page";
 
 export const metadata: Metadata = { title: "Endorsements" };
 
-export default async function EndorsementsPage({ searchParams }: PageProps<"/portal/endorsements">) {
-  const [portal, params] = await Promise.all([loadOwnPortal(), searchParams]);
-  return <EndorsementsBody portal={portal} policyParam={params.policy} basePath="/portal" />;
+export default async function EndorsementsPage() {
+  const portal = await loadOwnPortal();
+  return <EndorsementsBody portal={portal} basePath="/portal" />;
 }

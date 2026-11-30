@@ -4,8 +4,8 @@ import { loadPortalForBroker } from "@/server/broker-portal-page";
 
 export const metadata: Metadata = { title: "View as customer" };
 
-export default async function ViewEndorsements({ params, searchParams }: PageProps<"/broker/customers/[id]/view/endorsements">) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+export default async function ViewEndorsements({ params }: PageProps<"/broker/customers/[id]/view/endorsements">) {
+  const { id } = await params;
   const portal = await loadPortalForBroker(id);
-  return <EndorsementsBody portal={portal} policyParam={sp.policy} basePath={`/broker/customers/${id}/view`} />;
+  return <EndorsementsBody portal={portal} basePath={`/broker/customers/${id}/view`} />;
 }

@@ -5,6 +5,7 @@ export const ENDORSEMENT_TAGS: Record<string, string> = { endorsement_added: "Ad
 
 export interface EndorsementRow {
   event: PolicyEventView;
+  policyId: string;
   policyNumber: string;
   /** What the change did to the balance: + charged more, − took off. */
   netCents: number;
@@ -31,6 +32,6 @@ export function endorsementNetCents(e: Pick<PolicyEventView, "type" | "before" |
 /** Every endorsement across the business's policies, newest first. */
 export function endorsementRows(portal: CustomerPortal): EndorsementRow[] {
   return portal.policies
-    .flatMap((p) => p.events.filter((e) => e.type in ENDORSEMENT_TAGS).map((event) => ({ event, policyNumber: p.policyNumber, netCents: endorsementNetCents(event) })))
+    .flatMap((p) => p.events.filter((e) => e.type in ENDORSEMENT_TAGS).map((event) => ({ event, policyId: p.snapshot.id, policyNumber: p.policyNumber, netCents: endorsementNetCents(event) })))
     .sort((a, b) => b.event.createdAt.localeCompare(a.event.createdAt));
 }

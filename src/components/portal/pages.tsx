@@ -1,5 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { Money } from "@/components/money";
+import { cn } from "@/lib/utils";
 import { PageTitle } from "@/components/page-title";
 import type { CustomerPortal } from "@/server/services/portal";
 import type { PolicyView } from "@/server/services/policy-view";
@@ -54,7 +56,34 @@ export function CoverageBody({ portal, policyParam, basePath, readOnly, replaceN
 
 const BILLING_DESCRIPTION = "Every charge, payment and refund, with the math behind it.";
 
-/** Billing home: one row per policy with what's owed on it. */
+/** Sum of what's owed across all the customer's policies, shown above the policies table. */
+function TotalDue({ policies }: { policies: PolicyView[] }) {
+  const dueCents = policies.reduce((sum, p) => sum + p.balance.amountDueCents, 0);
+  const owing = policies.filter((p) => p.balance.amountDueCents > 0).length;
+  const creditCents = policies.reduce((sum, p) => sum + p.balance.creditCents, 0);
+  return (
+    <section className="rounded-2xl bg-card p-6">
+      <p className="text-sm text-muted-foreground">{dueCents > 0 ? "Total due" : "You're all paid up"}</p>
+      <p className={cn("font-heading text-4xl font-medium", dueCents > 0 && "text-primary")}>
+        <Money cents={dueCents} />
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {dueCents > 0 ? `Across ${owing} of your ${policies.length} policies. Open a policy to see why and pay it.` : `Nothing owed on any of your ${policies.length} policies.`}
+        {creditCents > 0 && (
+          <>
+            {" "}
+            You also have <Money cents={creditCents} /> in credit, kept on the policy it came from.
+          </>
+        )}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Billing home when the business has several policies: the total owed, then one row per policy.
+ * With a single policy the route goes straight to that policy's page instead (see `billingHomeRedirect`).
+ */
 export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Omit<Props, "policyParam">) {
   const anyConfirming = portal.policies.some((p) => p.payments.some((x) => x.status === "pending" || x.status === "processing"));
   return (
@@ -66,6 +95,7 @@ export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Omit
         <>
           {/* Stripe Checkout pages opened before billing moved per policy still return here. */}
           {!readOnly && <CheckoutReturn waiting={anyConfirming} />}
+          <TotalDue policies={portal.policies} />
           <PolicyBillingTable policies={portal.policies} billingHref={`${basePath}/billing`} replace={replaceNav} />
         </>
       )}
@@ -74,14 +104,23 @@ export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Omit
 }
 
 /**
- * One policy's billing: amount due, statement and payments. The policyholder portal shows the
- * "Billing › policy" breadcrumb in its header; "View as customer" has no header, so it shows it here (`inlineBreadcrumb`).
+ * One policy's billing: amount due, statement and payments. With several policies it's a sub-page of the list:
+ * titled by policy number with a "Billing › policy" breadcrumb (in the portal header; inline in "View as customer",
+ * which has no header). With one policy it *is* Billing, so no breadcrumb.
  */
-export function BillingPolicyBody({ view, basePath, readOnly, replaceNav, inlineBreadcrumb }: Omit<Props, "policyParam" | "portal"> & { view: PolicyView; inlineBreadcrumb?: boolean }) {
+export function BillingPolicyBody({
+  view,
+  policyCount,
+  basePath,
+  readOnly,
+  replaceNav,
+  inlineBreadcrumb,
+}: Omit<Props, "policyParam" | "portal"> & { view: PolicyView; policyCount: number; inlineBreadcrumb?: boolean }) {
+  const isSubPage = policyCount > 1;
   return (
     <>
-      {inlineBreadcrumb && <BillingBreadcrumb billingHref={`${basePath}/billing`} policyNumber={view.policyNumber} replace={replaceNav} />}
-      <PageTitle title={view.policyNumber} description={BILLING_DESCRIPTION} />
+      {isSubPage && inlineBreadcrumb && <BillingBreadcrumb billingHref={`${basePath}/billing`} policyNumber={view.policyNumber} replace={replaceNav} />}
+      <PageTitle title={isSubPage ? view.policyNumber : "Billing"} description={isSubPage ? BILLING_DESCRIPTION : `Policy ${view.policyNumber}. ${BILLING_DESCRIPTION}`} />
       {!readOnly && <CheckoutReturn waiting={view.payments.some((p) => p.status === "pending" || p.status === "processing")} />}
       <AmountDueCard view={view} readOnly={readOnly} />
       <Statement view={view} />

@@ -16,3 +16,11 @@ export function exitHrefFor(portal: CustomerPortal, policyParam: string | string
 export function findPolicy(portal: CustomerPortal, policyId: string) {
   return portal.policies.find((p) => p.snapshot.id === policyId) ?? null;
 }
+
+/** With exactly one policy, Billing is that policy's page: where `/billing` should send the customer, else null. */
+export function billingHomeRedirect(portal: CustomerPortal, billingHref: string, checkout?: string | string[]) {
+  const [only, ...rest] = portal.policies;
+  if (!only || rest.length > 0) return null;
+  const query = typeof checkout === "string" ? `?checkout=${encodeURIComponent(checkout)}` : "";
+  return `${billingHref}/${only.snapshot.id}${query}`;
+}

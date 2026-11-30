@@ -2,9 +2,9 @@ import { BillingBreadcrumb } from "@/components/portal/billing-breadcrumb";
 import { findPolicy } from "@/components/portal/pick-policy";
 import { loadOwnPortal } from "@/server/portal-page";
 
-/** Header breadcrumb on a policy's billing page. */
+/** Header breadcrumb on a policy's billing page, when it's a sub-page of the policies list (more than one policy). */
 export default async function PolicyBillingCrumbs({ params }: PageProps<"/portal/billing/[policyId]">) {
   const [portal, { policyId }] = await Promise.all([loadOwnPortal(), params]);
   const view = findPolicy(portal, policyId);
-  return view ? <BillingBreadcrumb billingHref="/portal/billing" policyNumber={view.policyNumber} /> : null;
+  return view && portal.policies.length > 1 ? <BillingBreadcrumb billingHref="/portal/billing" policyNumber={view.policyNumber} /> : null;
 }

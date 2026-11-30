@@ -10,5 +10,5 @@ export default async function PolicyBillingPage({ params }: PageProps<"/portal/b
   const [portal, { policyId }] = await Promise.all([loadOwnPortal(), params]);
   const view = findPolicy(portal, policyId);
   if (!view) notFound();
-  return <BillingPolicyBody view={view} basePath="/portal" />;
+  return <BillingPolicyBody view={view} policyCount={portal.policies.length} basePath="/portal" />;
 }

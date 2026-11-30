@@ -51,15 +51,33 @@ test("event sentences for the customer", () => {
   expect(describeEventForCustomer({ type: "endorsement_voided", before: { coverageCode: "cyber", chargeCents: 112110 }, after: {} })).toBe(
     "We removed Cyber add-on, which was added by mistake. Its $1,121.10 charge was reversed.",
   );
-  expect(describeEventForCustomer({ type: "policy_cancelled", before: {}, after: { cancelOn: "2027-04-01", totalCreditCents: 150411 } })).toBe(
-    "Your policy was cancelled from Apr 1, 2027. $1,504.11 of unearned premium was credited back.",
+  expect(describeEventForCustomer({ type: "policy_cancelled", before: {}, after: { cancelOn: "2027-04-01", totalCreditCents: 150411, balanceCents: 141699 } })).toBe(
+    "Your policy was cancelled from Apr 1, 2027. $1,504.11 of unearned premium came off your bill, so $1,416.99 is still due for the time you were covered.",
+  );
+  expect(describeEventForCustomer({ type: "policy_cancelled", before: {}, after: { cancelOn: "2027-04-01", totalCreditCents: 150411, balanceCents: -150411 } })).toBe(
+    "Your policy was cancelled from Apr 1, 2027. $1,504.11 of unearned premium was credited back, and that credit is being refunded to you.",
+  );
+  expect(describeEventForCustomer({ type: "policy_cancelled", before: {}, after: { cancelOn: "2027-04-01", totalCreditCents: 150411, balanceCents: 0 } })).toBe(
+    "Your policy was cancelled from Apr 1, 2027. $1,504.11 of unearned premium was credited back, which settles your account.",
   );
   expect(describeEventForCustomer({
     type: "endorsement_corrected",
     before: { coverageCode: "cyber", effectiveOn: "2026-11-01", chargeCents: 109808, balanceCents: 0 },
     after: { coverageCode: "cyber", effectiveOn: "2026-10-25", chargeCents: 112110, netCents: 2302, balanceCents: 2302 },
-  })).toBe("We corrected the start date of your Cyber add-on from Nov 1, 2026 to Oct 25, 2026. Because it started 7 days earlier, you owe $23.02 more.");
+  })).toBe("We corrected the start date of your Cyber add-on from Nov 1, 2026 to Oct 25, 2026. Because it started 7 days earlier, this added $23.02 to your balance.");
+  expect(describeEventForCustomer({
+    type: "endorsement_corrected",
+    before: { coverageCode: "cyber", effectiveOn: "2026-10-25", chargeCents: 112110 },
+    after: { coverageCode: "cyber", effectiveOn: "2026-11-08", chargeCents: 107507, netCents: -4603 },
+  })).toBe("We corrected the start date of your Cyber add-on from Oct 25, 2026 to Nov 8, 2026. Because it started 14 days later, this took $46.03 off your balance.");
   expect(describeEventForCustomer({ type: "policy_issued", before: null, after: { startOn: "2026-10-01", endOn: "2027-10-01", totalCents: 180000 } })).toBe(
     "Your policy started Oct 1, 2026 and runs to Oct 1, 2027. The premium is $1,800.00.",
   );
+});
+
+import { creditNote } from "./customer-copy";
+
+test("credit explanation depends on whether the policy is still active", () => {
+  expect(creditNote("active")).toBe("You paid more than you owe. This credit goes toward future charges, or your broker can refund it to you.");
+  expect(creditNote("cancelled")).toBe("Your policy is cancelled, so this credit is being refunded to you.");
 });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { amountDueBreakdown } from "@/domain/breakdown";
+import { creditNote } from "@/domain/customer-copy";
 import type { PolicyView } from "@/server/services/policy-view";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
           <p className={cn("font-heading text-4xl font-medium", isCredit ? "text-success" : balance.amountDueCents > 0 ? "text-primary" : undefined)}>
             <Money cents={amount} />
           </p>
-          {isCredit && <p className="mt-1 max-w-md text-sm text-muted-foreground">You paid more than you owe. This credit goes toward future charges, or your broker can refund it to you.</p>}
+          {isCredit && <p className="mt-1 max-w-md text-sm text-muted-foreground">{creditNote(view.snapshot.status)}</p>}
         </div>
         {!readOnly && !compact && balance.amountDueCents > 0 && (
           <div className="text-right">

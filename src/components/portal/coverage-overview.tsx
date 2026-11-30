@@ -21,7 +21,7 @@ export function CoverageOverview({ view }: { view: PolicyView }) {
       </div>
       {!active && (
         <p className="rounded-xl bg-muted p-4 text-sm">
-          This policy was cancelled from {formatDate(snapshot.cancelledOn!)}. You were covered until then, and the unearned part of your premium was credited back. See Billing for the details.
+          This policy was cancelled from {formatDate(snapshot.cancelledOn!)}. You were covered until then, and premium for the days after that was taken off your bill. See Billing for what that means for you.
         </p>
       )}
       <ul className="divide-y">

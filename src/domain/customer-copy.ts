@@ -48,23 +48,33 @@ export function describeEventForCustomer(event: { type: string; before: unknown;
       return `We added ${coverageName(after.coverageCode)} to your policy from ${formatDate(str(after.effectiveOn))}. It costs ${formatUSD(num(after.chargeCents))} for the rest of the term.`;
     case "endorsement_voided":
       return `We removed ${coverageName(before.coverageCode)}, which was added by mistake. Its ${formatUSD(num(before.chargeCents))} charge was reversed.`;
-    case "policy_cancelled":
-      return `Your policy was cancelled from ${formatDate(str(after.cancelOn))}. ${formatUSD(num(after.totalCreditCents))} of unearned premium was credited back.`;
-    case "endorsement_corrected":
-      return describeCorrectionForCustomer(
-        {
-          oldEffectiveOn: str(before.effectiveOn),
-          newEffectiveOn: str(after.effectiveOn),
-          oldChargeCents: num(before.chargeCents),
-          newChargeCents: num(after.chargeCents),
-          netCents: num(after.netCents),
-          // Older events (before balances were stored) read as if the balance was zero.
-          balanceBeforeCents: num(before.balanceCents),
-          balanceAfterCents: typeof after.balanceCents === "number" ? after.balanceCents : num(after.netCents),
-        },
-        coverageName(after.coverageCode),
-      );
+    case "policy_cancelled": {
+      const lead = `Your policy was cancelled from ${formatDate(str(after.cancelOn))}.`;
+      const credit = formatUSD(num(after.totalCreditCents));
+      const balance = num(after.balanceCents);
+      if (balance > 0) return `${lead} ${credit} of unearned premium came off your bill, so ${formatUSD(balance)} is still due for the time you were covered.`;
+      if (balance < 0) return `${lead} ${credit} of unearned premium was credited back, and that credit is being refunded to you.`;
+      return `${lead} ${credit} of unearned premium was credited back, which settles your account.`;
+    }
+    case "endorsement_corrected": {
+      // History is told in the past tense and doesn't depend on today's balance, so it stays true after payments.
+      const oldOn = str(before.effectiveOn);
+      const newOn = str(after.effectiveOn);
+      const net = num(after.netCents);
+      const lead = `We corrected the start date of your ${coverageName(after.coverageCode)} from ${formatDate(oldOn)} to ${formatDate(newOn)}.`;
+      if (net === 0) return `${lead} Your balance didn't change.`;
+      const days = Math.abs(daysBetween(oldOn, newOn));
+      const because = `Because it started ${days} ${days === 1 ? "day" : "days"} ${compareDates(newOn, oldOn) < 0 ? "earlier" : "later"}`;
+      return net > 0 ? `${lead} ${because}, this added ${formatUSD(net)} to your balance.` : `${lead} ${because}, this took ${formatUSD(-net)} off your balance.`;
+    }
     default:
       return "Your policy was updated.";
   }
+}
+
+/** What a credit means for the customer, depending on whether the policy is still running. */
+export function creditNote(status: "active" | "cancelled"): string {
+  return status === "cancelled"
+    ? "Your policy is cancelled, so this credit is being refunded to you."
+    : "You paid more than you owe. This credit goes toward future charges, or your broker can refund it to you.";
 }

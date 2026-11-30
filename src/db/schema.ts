@@ -131,7 +131,8 @@ export const ledgerEntries = pgTable(
     policyEventId: uuid("policy_event_id").references(() => policyEvents.id),
     paymentId: uuid("payment_id").references(() => payments.id),
     effectiveOn: calendarDate("effective_on").notNull(),
-    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    // No ON DELETE action: ledger rows are never modified, so users with entries can't be deleted.
+    createdBy: uuid("created_by").references(() => users.id),
     explanation: jsonb("explanation").$type<Explanation>().notNull(),
     createdAt: createdAt(),
     /** Insertion order. Rows from one transaction share created_at; seq keeps reversal-before-charge. */

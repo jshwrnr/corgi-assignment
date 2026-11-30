@@ -10,9 +10,17 @@ if (typeof globalThis.WebSocket === "undefined") neonConfig.webSocketConstructor
 type Db = ReturnType<typeof drizzle<typeof schema>>;
 const globalForDb = globalThis as unknown as { __db?: Db };
 
-/** Drizzle over Neon's WebSocket pool, so multi-statement transactions work (spec §7). */
-export const db: Db =
-  globalForDb.__db ?? drizzle({ client: new Pool({ connectionString: getEnv().DATABASE_URL }), schema });
-if (process.env.NODE_ENV !== "production") globalForDb.__db = db;
+function getDb(): Db {
+  globalForDb.__db ??= drizzle({ client: new Pool({ connectionString: getEnv().DATABASE_URL }), schema });
+  return globalForDb.__db;
+}
+
+/**
+ * Drizzle over Neon's WebSocket pool, so multi-statement transactions work (spec §7).
+ * Connected on first use, not on import: `next build` imports this module without runtime secrets.
+ */
+export const db: Db = new Proxy({} as Db, {
+  get: (_target, prop) => Reflect.get(getDb(), prop),
+});
 
 export { schema };

@@ -63,7 +63,7 @@ export function policyIssued(a: { ctx: EmailContext; startOn: CalendarDate; endO
   return render(a.ctx, `Your policy ${a.ctx.policyNumber} is active`, [
     { p: `Your Commercial General Liability policy runs ${formatDate(a.startOn)} → ${formatDate(a.endOn)}. Here's how the premium was calculated:` },
     { rows: a.lines.map((l) => ({ label: l.name, cents: l.cents, note: l.calc })), total: { label: "Total due", cents: a.totalCents } },
-    { p: `Total due: ${formatUSD(a.totalCents)}. You can pay it from the Billing page.` },
+    { p: "You can pay it from the Billing page." },
   ]);
 }
 

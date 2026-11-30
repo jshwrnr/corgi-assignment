@@ -18,7 +18,8 @@ export async function sendLogged(
   mailer: Mailer,
   a: { policyId: string | null; kind: EmailKind; intendedTo: string; deliverTo: string; email: Email; idempotencyKey: string },
 ): Promise<{ sent: true; messageId: string } | { sent: false; error: string }> {
-  const base = { kind: a.kind, intendedTo: a.intendedTo, deliveredTo: a.deliverTo, subject: a.email.subject, text: a.email.text };
+  // The real demo inbox is private: logs and pages only ever say "demo inbox".
+  const base = { kind: a.kind, intendedTo: a.intendedTo, deliveredTo: a.deliverTo === a.intendedTo ? a.intendedTo : "demo inbox", subject: a.email.subject, text: a.email.text };
   try {
     const { id } = await mailer.send({ to: a.deliverTo, subject: a.email.subject, text: a.email.text, html: a.email.html, idempotencyKey: a.idempotencyKey });
     await db

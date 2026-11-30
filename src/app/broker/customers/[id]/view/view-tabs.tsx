@@ -11,6 +11,7 @@ export function ViewTabs({ basePath }: { basePath: string }) {
     { label: "Coverage", href: `${basePath}/coverage` },
     { label: "Billing", href: `${basePath}/billing` },
     { label: "Endorsements", href: `${basePath}/endorsements` },
+    { label: "Documents", href: `${basePath}/documents` },
   ];
   return (
     <nav className="flex gap-1 rounded-full bg-card p-1 text-sm">

@@ -14,7 +14,7 @@ export function ViewBanner({ businessName, contactName, exitHrefs }: { businessN
       <p className="flex items-center gap-2">
         <Eye className="size-4" />
         <span>
-          Viewing as <span className="font-medium">{businessName}</span> — read-only. This is exactly what {contactName} sees.
+          Viewing as <span className="font-medium">{businessName}</span> — read-only. These are {contactName}'s screens.
         </span>
       </p>
       <Button asChild size="sm" variant="secondary">

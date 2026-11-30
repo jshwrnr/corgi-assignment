@@ -15,7 +15,9 @@ test("sends to the demo inbox and logs the Resend message id", async () => {
   expect(mailer.sent[0]).toMatchObject({ to: "inbox@example.com", subject: "Hello" });
   const [row] = await db.select().from(integrationEvents);
   expect(row).toMatchObject({ provider: "resend", eventId: "msg_1", type: "email.sent" });
-  expect(row!.payload).toMatchObject({ kind: "policy_issued", intendedTo: "ava@brightside.test", deliveredTo: "inbox@example.com", subject: "Hello", text: "Body" });
+  expect(row!.payload).toMatchObject({ kind: "policy_issued", intendedTo: "ava@brightside.test", deliveredTo: "demo inbox", subject: "Hello", text: "Body" });
+  // The real inbox address is never stored (the app and its logs are shown to reviewers).
+  expect(JSON.stringify(row!.payload)).not.toContain("inbox@example.com");
 });
 
 test("a failed send never throws and is logged with the reason", async () => {

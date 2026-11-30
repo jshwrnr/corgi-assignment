@@ -89,10 +89,11 @@ export async function refundCredit(
 }
 
 /** Books a refund into the ledger once Stripe says it succeeded. Safe to call repeatedly. */
-export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: CalendarDate) {
-  await db.transaction(async (tx) => {
+/** Returns the policy id when the refund was newly booked, null when it already was. */
+export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: CalendarDate): Promise<string | null> {
+  return db.transaction(async (tx) => {
     const [r] = await tx.select().from(payments).where(and(eq(payments.id, refundPaymentId), eq(payments.direction, "out"))).limit(1).for("update");
-    if (!r || r.status === "succeeded") return;
+    if (!r || r.status === "succeeded") return null;
     const [source] = r.refundsPaymentId ? await tx.select().from(payments).where(eq(payments.id, r.refundsPaymentId)).limit(1) : [];
     await tx.update(payments).set({ status: "succeeded", succeededAt: new Date(), failureReason: null }).where(eq(payments.id, r.id));
     await postChange(tx, {
@@ -116,6 +117,7 @@ export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: Ca
         },
       ],
     });
+    return r.policyId;
   });
 }
 

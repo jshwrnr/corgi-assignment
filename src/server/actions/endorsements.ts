@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { notifier } from "../email";
 import { db } from "@/db";
 import { requireUser } from "../auth/current-user";
 import { addEndorsement, correctEffectiveDate, voidEndorsement } from "../services/endorsements";
@@ -20,20 +22,32 @@ function refresh(policyId: string) {
 export async function addEndorsementAction(input: Parameters<typeof addEndorsement>[2]) {
   const { user, ctx } = await brokerCtx();
   const result = await addEndorsement(db, user, input, ctx);
-  if (result.ok) refresh(input.policyId);
+  if (result.ok) {
+    const lineId = result.value.lineId;
+    after(() => notifier()?.endorsementAdded(input.policyId, lineId));
+    refresh(input.policyId);
+  }
   return result;
 }
 
 export async function correctEffectiveDateAction(input: Parameters<typeof correctEffectiveDate>[2]) {
   const { user, ctx } = await brokerCtx();
   const result = await correctEffectiveDate(db, user, input, ctx);
-  if (result.ok) refresh(input.policyId);
+  if (result.ok) {
+    const preview = result.value;
+    after(() => notifier()?.endorsementCorrected(input.policyId, input.coverageLineId, preview, input.reason));
+    refresh(input.policyId);
+  }
   return result;
 }
 
 export async function voidEndorsementAction(input: Parameters<typeof voidEndorsement>[2]) {
   const { user, ctx } = await brokerCtx();
   const result = await voidEndorsement(db, user, input, ctx);
-  if (result.ok) refresh(input.policyId);
+  if (result.ok) {
+    const reversed = result.value.reversedChargeCents;
+    after(() => notifier()?.endorsementVoided(input.policyId, input.coverageLineId, reversed, input.reason));
+    refresh(input.policyId);
+  }
   return result;
 }

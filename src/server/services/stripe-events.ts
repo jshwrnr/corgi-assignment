@@ -31,10 +31,10 @@ async function lockPayment(tx: Tx, paymentId: string) {
   return payment;
 }
 
-async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId: string | null; method: "card" | "bank" }, asOf: CalendarDate) {
-  await db.transaction(async (tx) => {
+async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId: string | null; method: "card" | "bank" }, asOf: CalendarDate): Promise<string | null> {
+  return db.transaction(async (tx) => {
     const p = await lockPayment(tx, paymentId);
-    if (!p || p.direction !== "in" || p.status === "succeeded") return;
+    if (!p || p.direction !== "in" || p.status === "succeeded") return null;
     await tx
       .update(payments)
       .set({ status: "succeeded", succeededAt: new Date(), failureReason: null, stripePaymentIntentId: details.paymentIntentId ?? p.stripePaymentIntentId })
@@ -61,6 +61,7 @@ async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId:
         },
       ],
     });
+    return p.policyId;
   });
 }
 
@@ -97,7 +98,18 @@ async function fail(db: AppDb, paymentId: string, kind: FailureKind, reason: str
  * Applies one Stripe webhook event. Every event is stored first (`integration_events`, unique by event id),
  * so a repeated delivery is recognised and skipped. Payment rows only move forward: succeeded is final.
  */
-export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: { asOf: CalendarDate }): Promise<{ duplicate: boolean }> {
+/** Called after a payment or refund really changed state (never for duplicates). */
+export interface PaymentNotifications {
+  paymentReceived(policyId: string, paymentId: string): Promise<void>;
+  refundSent(policyId: string, refundPaymentId: string): Promise<void>;
+}
+
+export async function handleStripeEvent(
+  db: AppDb,
+  event: StripeEventLike,
+  ctx: { asOf: CalendarDate },
+  notify?: PaymentNotifications,
+): Promise<{ duplicate: boolean }> {
   const o = event.data.object;
   const paymentId = paymentIdOf(o);
   const [stored] = await db
@@ -116,12 +128,16 @@ export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: 
   if (paymentId) {
     switch (event.type) {
       case "checkout.session.completed":
-        if (o.payment_status === "paid") await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "card" }, ctx.asOf);
-        else await markProcessing(db, paymentId, str(o.payment_intent));
+        if (o.payment_status === "paid") {
+          const policyId = await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "card" }, ctx.asOf);
+          if (policyId) await notify?.paymentReceived(policyId, paymentId);
+        } else await markProcessing(db, paymentId, str(o.payment_intent));
         break;
-      case "checkout.session.async_payment_succeeded":
-        await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "bank" }, ctx.asOf);
+      case "checkout.session.async_payment_succeeded": {
+        const policyId = await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "bank" }, ctx.asOf);
+        if (policyId) await notify?.paymentReceived(policyId, paymentId);
         break;
+      }
       case "checkout.session.async_payment_failed":
         await fail(db, paymentId, "bank_failed", "The bank payment didn't go through.", ctx.asOf);
         break;
@@ -130,7 +146,10 @@ export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: 
         break;
       case "refund.created":
       case "refund.updated":
-        if (o.status === "succeeded") await succeedRefund(db, paymentId, ctx.asOf);
+        if (o.status === "succeeded") {
+          const policyId = await succeedRefund(db, paymentId, ctx.asOf);
+          if (policyId) await notify?.refundSent(policyId, paymentId);
+        }
         else if (o.status === "failed" || o.status === "canceled") await failRefund(db, paymentId, `Stripe reported the refund as ${o.status}.`);
         break;
       case "payment_intent.payment_failed": {

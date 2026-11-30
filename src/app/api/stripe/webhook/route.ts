@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { db } from "@/db";
+import { notifier } from "@/server/email";
 import { getEnv } from "@/env";
 import { handleStripeEvent, type StripeEventLike } from "@/server/services/stripe-events";
 import { getAsOfDate } from "@/server/settings";
@@ -19,6 +21,26 @@ export async function POST(request: Request) {
   }
 
   const { date } = await getAsOfDate();
-  const result = await handleStripeEvent(db, event, { asOf: date });
+  // Emails are queued and sent after Stripe gets its 200.
+  const queued: (() => Promise<void>)[] = [];
+  const n = notifier();
+  const result = await handleStripeEvent(
+    db,
+    event,
+    { asOf: date },
+    n
+      ? {
+          paymentReceived: async (policyId, paymentId) => {
+            queued.push(() => n.paymentReceived(policyId, paymentId));
+          },
+          refundSent: async (policyId, refundId) => {
+            queued.push(() => n.refundSent(policyId, refundId));
+          },
+        }
+      : undefined,
+  );
+  after(async () => {
+    for (const send of queued) await send();
+  });
   return Response.json({ received: true, duplicate: result.duplicate });
 }

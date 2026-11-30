@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { notifier } from "../email";
 import { db } from "@/db";
 import { requireUser } from "../auth/current-user";
 import { cancelPolicy } from "../services/cancellation";
@@ -18,6 +20,13 @@ export async function cancelPolicyAction(input: Parameters<typeof cancelPolicy>[
     refund = await refundCredit(db, stripeGateway, user, { policyId: input.policyId, expectedCreditCents: result.value.refundDueCents, idempotencyKey: crypto.randomUUID() }, { asOf: date });
   }
   if (result.ok) {
+    const preview = result.value;
+    const sentRefunds = refund?.ok ? refund.value.parts.filter((p) => p.status === "succeeded").map((p) => p.refundPaymentId) : [];
+    after(async () => {
+      const n = notifier();
+      await n?.policyCancelled(input.policyId, input.cancelOn, preview);
+      for (const id of sentRefunds) await n?.refundSent(input.policyId, id);
+    });
     revalidatePath(`/broker/policies/${input.policyId}`);
     revalidatePath("/broker/policies");
   }

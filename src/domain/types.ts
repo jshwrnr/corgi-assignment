@@ -46,10 +46,12 @@ export interface LedgerEntry {
   policyEventId: string | null;
   effectiveOn: CalendarDate;
   createdAt: string;
+  /** Strictly increasing insertion order (DB identity). Breaks ties between rows written in one transaction. */
+  seq: number;
   explanation: Explanation;
 }
 
-export type LedgerEntryDraft = Omit<LedgerEntry, "id" | "paymentId" | "policyEventId" | "effectiveOn" | "createdAt">;
+export type LedgerEntryDraft = Omit<LedgerEntry, "id" | "paymentId" | "policyEventId" | "effectiveOn" | "createdAt" | "seq">;
 
 export interface PolicySnapshot {
   id: string;

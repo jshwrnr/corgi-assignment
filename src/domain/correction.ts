@@ -26,6 +26,9 @@ export function planEffectiveDateCorrection(
   if (policy.status === "cancelled") return err("policy_cancelled", "This policy is cancelled, so it can't be corrected.");
   const line = policy.lines.find((l) => l.id === input.coverageLineId);
   if (!line) return err("line_not_found", "That coverage isn't on this policy.");
+  if (COVERAGES[line.coverageCode].kind === "base") {
+    return err("cannot_correct_base", "General Liability starts with the policy. To fix a wrong start date, cancel and reissue the policy.");
+  }
   if (line.status === "voided") return err("line_voided", "This coverage was removed, so its date can't be corrected.");
   const current = chargeInForce(policy, line.id);
   const oldEffectiveOn = currentEffectiveOn(policy, line.id);

@@ -64,3 +64,8 @@ test("computeBalance splits due vs credit", () => {
   expect(computeBalance(debriefPolicy().entries)).toEqual({ balanceCents: 0, amountDueCents: 0, creditCents: 0 });
   expect(computeBalance(debriefPolicy({ paid: false }).entries)).toEqual({ balanceCents: 289808, amountDueCents: 289808, creditCents: 0 });
 });
+
+test("the base General Liability line can't be date-corrected (wrong start date = cancel & reissue)", () => {
+  expect(planEffectiveDateCorrection(debriefPolicy(), { coverageLineId: "ln_gl", newEffectiveOn: "2027-01-01" }))
+    .toMatchObject({ ok: false, error: { code: "cannot_correct_base" } });
+});

@@ -1,11 +1,13 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   date,
   index,
   integer,
   jsonb,
   pgEnum,
+  uniqueIndex,
   pgTable,
   text,
   timestamp,
@@ -65,16 +67,21 @@ export const policies = pgTable("policies", {
   createdAt: createdAt(),
 });
 
-export const coverageLines = pgTable("coverage_lines", {
-  id: id(),
-  policyId: uuid("policy_id").notNull().references(() => policies.id, { onDelete: "cascade" }),
-  coverageCode: coverageCode("coverage_code").notNull(),
-  annualPremiumCents: integer("annual_premium_cents").notNull(),
-  effectiveOn: calendarDate("effective_on").notNull(),
-  status: coverageLineStatus("status").notNull().default("active"),
-  source: coverageLineSource("source").notNull(),
-  createdAt: createdAt(),
-});
+export const coverageLines = pgTable(
+  "coverage_lines",
+  {
+    id: id(),
+    policyId: uuid("policy_id").notNull().references(() => policies.id, { onDelete: "cascade" }),
+    coverageCode: coverageCode("coverage_code").notNull(),
+    annualPremiumCents: integer("annual_premium_cents").notNull(),
+    effectiveOn: calendarDate("effective_on").notNull(),
+    status: coverageLineStatus("status").notNull().default("active"),
+    source: coverageLineSource("source").notNull(),
+    createdAt: createdAt(),
+  },
+  // Each coverage at most once per policy at a time (spec §5.2).
+  (t) => [uniqueIndex("coverage_lines_one_active_per_code").on(t.policyId, t.coverageCode).where(sql`${t.status} = 'active'`)],
+);
 
 export const policyEvents = pgTable(
   "policy_events",
@@ -127,8 +134,14 @@ export const ledgerEntries = pgTable(
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     explanation: jsonb("explanation").$type<Explanation>().notNull(),
     createdAt: createdAt(),
+    /** Insertion order. Rows from one transaction share created_at; seq keeps reversal-before-charge. */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
   },
-  (t) => [index("ledger_entries_policy_idx").on(t.policyId)],
+  (t) => [
+    index("ledger_entries_policy_idx").on(t.policyId),
+    // A charge can be reversed at most once (spec §5.6: never reverse the original twice).
+    uniqueIndex("ledger_entries_reversed_once").on(t.reversesEntryId).where(sql`${t.reversesEntryId} is not null`),
+  ],
 );
 
 export const integrationEvents = pgTable("integration_events", {

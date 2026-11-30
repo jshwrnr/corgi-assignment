@@ -10,7 +10,8 @@ import { PaymentsList } from "@/components/payments/payments-list";
 import { AmountDueCard } from "./amount-due-card";
 import { BillingBreadcrumb } from "./billing-breadcrumb";
 import { CoverageOverview } from "./coverage-overview";
-import { EndorsementFeed } from "./endorsement-feed";
+import { EndorsementsTable } from "./endorsements-table";
+import { endorsementRows } from "./endorsement-rows";
 import { pickPolicy } from "./pick-policy";
 import { PolicyBillingTable } from "./policy-billing-table";
 import { PolicySwitcher } from "./policy-switcher";
@@ -129,19 +130,12 @@ export function BillingPolicyBody({
   );
 }
 
-export function EndorsementsBody({ portal, policyParam, basePath, replaceNav }: Props) {
-  const view = pickPolicy(portal, policyParam);
+/** Every change across all the business's policies in one table (no policy to pick first). */
+export function EndorsementsBody({ portal }: Pick<Props, "portal"> & Partial<Omit<Props, "portal">>) {
   return (
     <>
-      <PageTitle title="Endorsements" description="Changes to your policy during its term, and what each one cost." />
-      {!view ? (
-        <NoPolicy />
-      ) : (
-        <>
-          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/endorsements`} replace={replaceNav} />
-          <EndorsementFeed view={view} />
-        </>
-      )}
+      <PageTitle title="Endorsements" description="Changes to your policies during their term, and what each one cost." />
+      {portal.policies.length === 0 ? <NoPolicy /> : <EndorsementsTable rows={endorsementRows(portal)} />}
     </>
   );
 }

@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Off on purpose: every page shows money computed from the ledger and must
+  // always be read fresh at request time. See docs/DECISIONS.md.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {

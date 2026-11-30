@@ -1,0 +1,25 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { db } from "@/db";
+import { requireUser } from "../auth/current-user";
+import { addEndorsement } from "../services/endorsements";
+import { getAsOfDate } from "../settings";
+
+async function brokerCtx() {
+  const user = await requireUser("broker");
+  const { date } = await getAsOfDate();
+  return { user, ctx: { asOf: date } };
+}
+
+function refresh(policyId: string) {
+  revalidatePath(`/broker/policies/${policyId}`);
+  revalidatePath("/broker/policies");
+}
+
+export async function addEndorsementAction(input: Parameters<typeof addEndorsement>[2]) {
+  const { user, ctx } = await brokerCtx();
+  const result = await addEndorsement(db, user, input, ctx);
+  if (result.ok) refresh(input.policyId);
+  return result;
+}

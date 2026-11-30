@@ -86,7 +86,7 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
 
   if (customers.length === 0) {
     return (
-      <div className="rounded-2xl bg-card p-6 text-sm">
+      <div className="rounded-xl bg-card p-5 ring-1 ring-foreground/10 text-sm">
         Add a customer first.{" "}
         <Link href="/broker/customers" className="text-primary underline-offset-4 hover:underline">
           Go to Customers
@@ -99,7 +99,7 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-      <div className="space-y-6 rounded-2xl bg-card p-6">
+      <div className="space-y-6 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
         <FieldGroup>
           <Field>
             <FieldLabel>Customer</FieldLabel>
@@ -173,8 +173,8 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
         </div>
       </div>
 
-      <aside className="h-fit space-y-4 rounded-2xl bg-card p-6 lg:sticky lg:top-6">
-        <p className="font-heading text-lg font-medium">Premium</p>
+      <aside className="h-fit space-y-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10 lg:sticky lg:top-6">
+        <p className="text-lg font-semibold tracking-tight">Premium</p>
         {preview?.ok ? (
           <>
             <ul className="space-y-3 text-sm">
@@ -190,7 +190,7 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
             </ul>
             <div className="flex items-baseline justify-between border-t pt-4">
               <span className="text-sm font-medium">Total due</span>
-              <Money cents={preview.value.totalCents} className="font-heading text-2xl font-medium" />
+              <Money cents={preview.value.totalCents} className="text-2xl font-semibold tracking-tight" />
             </div>
             <p className="text-xs text-muted-foreground">Billed in full when the policy is issued. The customer pays from their portal.</p>
           </>
@@ -202,7 +202,7 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
             {error}
           </p>
         )}
-        <Button className="w-full" disabled={pending || !preview?.ok || !customerId} onClick={submit}>
+        <Button variant="brand" size="lg" className="w-full" disabled={pending || !preview?.ok || !customerId} onClick={submit}>
           {pending ? "Issuing…" : "Issue policy"}
         </Button>
       </aside>
@@ -213,8 +213,8 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
 function CoverageOption({ code, checked, disabled, onToggle }: { code: CoverageCode; checked: boolean; disabled?: boolean; onToggle: (on: boolean) => void }) {
   const c = COVERAGES[code];
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 has-[:disabled]:cursor-default has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5">
-      <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(v === true)} className="mt-0.5" />
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 has-[:disabled]:cursor-default has-data-[state=checked]:border-brand has-data-[state=checked]:bg-brand/5">
+      <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(v === true)} className="mt-0.5 disabled:opacity-100 data-checked:border-brand data-checked:bg-brand data-checked:text-brand-foreground" />
       <div className="flex-1 space-y-1">
         <div className="flex items-center justify-between gap-3">
           <span className="font-medium">

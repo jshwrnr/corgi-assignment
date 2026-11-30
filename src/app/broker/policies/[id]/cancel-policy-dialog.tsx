@@ -25,7 +25,7 @@ export function CancelPolicyDialog({ snapshot, asOf }: { snapshot: PolicySnapsho
   if (snapshot.status !== "active") return null;
   return (
     <>
-      <Button variant="surface" className="text-destructive" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="text-destructive" onClick={() => setOpen(true)}>
         <Ban /> Cancel policy
       </Button>
       {open && <CancelPolicyDialogBody snapshot={snapshot} asOf={asOf} onClose={() => setOpen(false)} />}

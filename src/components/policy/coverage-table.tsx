@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Money } from "@/components/money";
+import { CoverageIcon } from "@/components/policy/coverage-icon";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { COVERAGES } from "@/domain/catalog";
@@ -27,16 +28,21 @@ export function CoverageTable({ lines, current, actions }: { lines: CoverageLine
           const voided = line.status === "voided";
           return (
             <TableRow key={line.id} className={voided ? "text-muted-foreground" : undefined}>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{c.name}</span>
-                  {line.source === "endorsement" && !voided && <Badge variant="secondary">Endorsement</Badge>}
-                  {voided && <Badge variant="secondary">Removed</Badge>}
+              <TableCell className="py-3">
+                <div className="flex items-center gap-3">
+                  <CoverageIcon code={line.coverageCode} muted={voided} className="size-8 [&_svg]:size-4" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{c.name}</span>
+                      {line.source === "endorsement" && !voided && <Badge variant="secondary">Endorsement</Badge>}
+                      {voided && <Badge variant="secondary">Removed</Badge>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Limit {c.limitText}
+                      {c.deductibleCents !== null && <> · Deductible {formatUSD(c.deductibleCents, { trimZeroCents: true })}</>}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Limit {c.limitText}
-                  {c.deductibleCents !== null && <> · Deductible {formatUSD(c.deductibleCents, { trimZeroCents: true })}</>}
-                </p>
               </TableCell>
               <TableCell className="tabular-nums">{formatDate(cur?.effectiveOn ?? line.effectiveOn)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatUSD(line.annualPremiumCents, { trimZeroCents: true })}</TableCell>

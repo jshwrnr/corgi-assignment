@@ -9,6 +9,7 @@ import {
   pgEnum,
   uniqueIndex,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -38,13 +39,37 @@ export const paymentDirection = pgEnum("payment_direction", ["in", "out"]);
 export const paymentStatus = pgEnum("payment_status", ["pending", "processing", "succeeded", "failed"]);
 export const integrationProvider = pgEnum("integration_provider", ["stripe", "resend"]);
 
-export const customers = pgTable("customers", {
+/** A brokerage. Its customers, and everything under them, are only visible to its members. */
+export const organizations = pgTable("organizations", {
   id: id(),
-  businessName: text("business_name").notNull(),
-  contactName: text("contact_name").notNull(),
-  email: text("email").notNull(),
+  name: text("name").notNull(),
   createdAt: createdAt(),
 });
+
+/** Which brokers belong to which organizations. Policyholders reach their organization through their customer. */
+export const organizationMembers = pgTable(
+  "organization_members",
+  {
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId] }), index("organization_members_user_idx").on(t.userId)],
+);
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: id(),
+    // Restrict: an organization with customers (and so with a ledger) can't be deleted.
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "restrict" }),
+    businessName: text("business_name").notNull(),
+    contactName: text("contact_name").notNull(),
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("customers_organization_idx").on(t.organizationId)],
+);
 
 export const users = pgTable("users", {
   id: id(),
@@ -52,9 +77,24 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
   role: userRole("role").notNull(),
+  /** Policyholders: the business their account was made for (their first membership). */
   customerId: uuid("customer_id").references(() => customers.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
 });
+
+/**
+ * Which policyholders belong to which businesses. A policyholder works in one at a time (their session's
+ * `customerId`) and can switch between them, like a broker between organizations.
+ */
+export const customerMembers = pgTable(
+  "customer_members",
+  {
+    customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.customerId, t.userId] }), index("customer_members_user_idx").on(t.userId)],
+);
 
 export const policies = pgTable("policies", {
   id: id(),
@@ -153,18 +193,24 @@ export const ledgerEntries = pgTable(
   ],
 );
 
-export const integrationEvents = pgTable("integration_events", {
-  id: id(),
-  provider: integrationProvider("provider").notNull(),
-  eventId: text("event_id").notNull().unique(),
-  type: text("type").notNull(),
-  payload: jsonb("payload").notNull(),
-  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-  processedAt: timestamp("processed_at", { withTimezone: true }),
-  // No FKs: these rows outlive "Reset demo" (spec §8.1).
-  policyId: uuid("policy_id"),
-  paymentId: uuid("payment_id"),
-});
+export const integrationEvents = pgTable(
+  "integration_events",
+  {
+    id: id(),
+    provider: integrationProvider("provider").notNull(),
+    eventId: text("event_id").notNull().unique(),
+    type: text("type").notNull(),
+    payload: jsonb("payload").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    // No FKs: these rows outlive "Reset demo" (spec §8.1).
+    policyId: uuid("policy_id"),
+    paymentId: uuid("payment_id"),
+    /** The policy's organization when the event arrived, so the log stays scoped after its policy is gone. */
+    organizationId: uuid("organization_id"),
+  },
+  (t) => [index("integration_events_organization_idx").on(t.organizationId)],
+);
 
 export const idempotencyKeys = pgTable("idempotency_keys", {
   key: text("key").primaryKey(),

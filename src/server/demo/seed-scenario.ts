@@ -1,10 +1,12 @@
-import { and, eq, like, sql } from "drizzle-orm";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
 import {
   coverageLines,
+  customerMembers,
   customers,
-  idempotencyKeys,
   integrationEvents,
   ledgerEntries,
+  organizationMembers,
+  organizations,
   payments,
   policies,
   policyEvents,
@@ -13,7 +15,8 @@ import {
 } from "@/db/schema";
 import type { CalendarDate } from "@/domain/dates";
 import { err, ok, type Result } from "@/domain/result";
-import { DEMO_ACCOUNTS, DEMO_AS_OF, DEMO_CUSTOMERS } from "@/lib/demo-accounts";
+import { DEMO_ACCOUNTS, DEMO_AS_OF, DEMO_CUSTOMERS, DEMO_ORGANIZATION } from "@/lib/demo-accounts";
+import { isMember } from "../auth/access";
 import { hashPassword } from "../auth/password";
 import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
@@ -60,19 +63,31 @@ async function seededCheckoutEvent(db: AppDb, owner: SessionUser, policyId: stri
   await db.update(payments).set({ createdAt: when, ...(outcome === "paid" ? { succeededAt: when } : {}) }).where(eq(payments.id, p.id));
 }
 
-/** The three demo businesses (spec §8.1), built through the real services. */
-export async function seedDemo(db: AppDb, broker: SessionUser): Promise<void> {
+/** Makes sure the demo organization exists and `brokerUserId` is a member of it. Safe to run again. */
+export async function ensureDemoOrganization(db: AppDb, brokerUserId: string): Promise<void> {
+  await db.insert(organizations).values({ id: DEMO_ORGANIZATION.id, name: DEMO_ORGANIZATION.name }).onConflictDoNothing();
+  await db.insert(organizationMembers).values({ organizationId: DEMO_ORGANIZATION.id, userId: brokerUserId }).onConflictDoNothing();
+}
+
+/** The three demo businesses (spec §8.1) in the demo organization, built through the real services. */
+export async function seedDemo(db: AppDb, seedingBroker: SessionUser): Promise<void> {
+  await ensureDemoOrganization(db, seedingBroker.userId);
+  const broker: SessionUser = { ...seedingBroker, organizationId: DEMO_ORGANIZATION.id };
   const passwordHash = await hashPassword(DEMO_ACCOUNTS[1].password);
   const owners: Record<string, SessionUser> = {};
   const customerIds: Record<string, string> = {};
   for (const c of DEMO_CUSTOMERS) {
-    const [row] = await db.insert(customers).values({ businessName: c.businessName, contactName: c.contactName, email: c.email }).returning({ id: customers.id });
+    const [row] = await db
+      .insert(customers)
+      .values({ organizationId: DEMO_ORGANIZATION.id, businessName: c.businessName, contactName: c.contactName, email: c.email })
+      .returning({ id: customers.id });
     const [u] = await db
       .insert(users)
       .values({ email: c.email, name: c.contactName, role: "owner", customerId: row!.id, passwordHash })
       .returning();
+    await db.insert(customerMembers).values({ customerId: row!.id, userId: u!.id });
     customerIds[c.key] = row!.id;
-    owners[c.key] = { userId: u!.id, role: "owner", customerId: row!.id, name: u!.name, email: u!.email };
+    owners[c.key] = { userId: u!.id, role: "owner", customerId: row!.id, organizationId: null, name: u!.name, email: u!.email };
   }
 
   // 1. Maple & Rye — the debrief: GL paid, Cyber from Nov 1 paid; three weeks later, not yet corrected.
@@ -94,22 +109,30 @@ export async function seedDemo(db: AppDb, broker: SessionUser): Promise<void> {
   await db.insert(settings).values({ id: 1, asOfOn: DEMO_AS_OF }).onConflictDoUpdate({ target: settings.id, set: { asOfOn: DEMO_AS_OF, updatedAt: new Date() } });
 }
 
-/** Broker-only: wipe all policy data (keeping the integration log) and seed the demo again. */
+/**
+ * Broker-only, for members of the demo organization: wipe its customers and policies (keeping the integration log)
+ * and seed its three businesses again. Other organizations and their data are untouched.
+ */
 export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{ seeded: true }>> {
-  if (actor.role !== "broker") return err("forbidden", "Only brokers can reset the demo.");
+  if (actor.role !== "broker" || !(await isMember(db, actor.userId, DEMO_ORGANIZATION.id))) {
+    return err("forbidden", `Only members of ${DEMO_ORGANIZATION.name} can reset its demo businesses.`);
+  }
   // One transaction: either the whole demo is rebuilt or nothing changes. The advisory lock stops two resets interleaving.
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(74210)`);
-    await tx.delete(ledgerEntries);
-    await tx.delete(idempotencyKeys);
-    await tx.delete(payments);
-    await tx.delete(policyEvents);
-    await tx.delete(coverageLines);
-    await tx.delete(policies);
-    await tx.delete(users).where(eq(users.role, "owner"));
-    await tx.delete(customers);
+    const demoCustomers = tx.select({ id: customers.id }).from(customers).where(eq(customers.organizationId, DEMO_ORGANIZATION.id));
+    const demoPolicies = tx.select({ id: policies.id }).from(policies).where(inArray(policies.customerId, demoCustomers));
+    await tx.delete(ledgerEntries).where(inArray(ledgerEntries.policyId, demoPolicies));
+    await tx.delete(payments).where(inArray(payments.policyId, demoPolicies));
+    await tx.delete(policyEvents).where(inArray(policyEvents.policyId, demoPolicies));
+    await tx.delete(coverageLines).where(inArray(coverageLines.policyId, demoPolicies));
+    await tx.delete(policies).where(inArray(policies.customerId, demoCustomers));
+    await tx.delete(users).where(and(eq(users.role, "owner"), inArray(users.customerId, demoCustomers)));
+    await tx.delete(customers).where(eq(customers.organizationId, DEMO_ORGANIZATION.id));
     // Seeded (fake) Stripe events are noise; real Stripe and Resend events stay as evidence.
-    await tx.delete(integrationEvents).where(like(integrationEvents.eventId, "evt\\_seed\\_%"));
+    await tx
+      .delete(integrationEvents)
+      .where(and(eq(integrationEvents.organizationId, DEMO_ORGANIZATION.id), like(integrationEvents.eventId, "evt\\_seed\\_%")));
     await tx.update(settings).set({ asOfOn: null });
     await seedDemo(tx as unknown as AppDb, actor);
   });

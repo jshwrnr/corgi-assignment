@@ -75,7 +75,7 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
         or
         <span className="h-px flex-1 bg-border" />
       </div>
-      <Button type="button" variant="surface" size="lg" className="mt-6 w-full" disabled={pending} onClick={() => setDemoOpen(true)}>
+      <Button type="button" variant="outline" size="lg" className="mt-6 w-full" disabled={pending} onClick={() => setDemoOpen(true)}>
         Choose demo account
       </Button>
 

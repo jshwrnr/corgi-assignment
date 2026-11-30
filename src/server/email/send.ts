@@ -1,6 +1,7 @@
 import { integrationEvents } from "@/db/schema";
 import { redactEmails } from "@/lib/redact";
 import type { DbOrTx } from "../db-types";
+import { organizationOfPolicy } from "../services/organization-of-policy";
 import type { Email } from "./templates";
 import type { Mailer } from "./mailer";
 
@@ -25,13 +26,13 @@ export async function sendLogged(
     const { id } = await mailer.send({ to: a.deliverTo, subject: a.email.subject, text: a.email.text, html: a.email.html, idempotencyKey: a.idempotencyKey });
     await db
       .insert(integrationEvents)
-      .values({ provider: "resend", eventId: id, type: "email.sent", payload: base, policyId: a.policyId, processedAt: new Date() })
+      .values({ provider: "resend", eventId: id, type: "email.sent", payload: base, policyId: a.policyId, organizationId: organizationOfPolicy(a.policyId), processedAt: new Date() })
       .onConflictDoNothing();
     return { sent: true, messageId: id };
   } catch (e) {
     const error = redactEmails(e instanceof Error ? e.message : "unknown error");
     try {
-      await db.insert(integrationEvents).values({ provider: "resend", eventId: `failed:${crypto.randomUUID()}`, type: "email.failed", payload: { ...base, error }, policyId: a.policyId });
+      await db.insert(integrationEvents).values({ provider: "resend", eventId: `failed:${crypto.randomUUID()}`, type: "email.failed", payload: { ...base, error }, policyId: a.policyId, organizationId: organizationOfPolicy(a.policyId) });
     } catch {
       // Logging is best effort; the user's action already succeeded.
     }

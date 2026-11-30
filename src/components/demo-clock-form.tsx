@@ -41,10 +41,10 @@ export function DemoClockForm({ asOf, isOverride, compact = false, onSaved }: { 
   );
   const shortcuts = (
     <>
-      <Button variant="surface" disabled={pending} onClick={() => save(addDays(asOf, 7))} className={cn(compact && "flex-1")}>
+      <Button variant="outline" disabled={pending} onClick={() => save(addDays(asOf, 7))} className={cn(compact && "flex-1")}>
         +1 week
       </Button>
-      <Button variant="surface" disabled={pending} onClick={() => save(addDays(asOf, 21))} className={cn(compact && "flex-1")}>
+      <Button variant="outline" disabled={pending} onClick={() => save(addDays(asOf, 21))} className={cn(compact && "flex-1")}>
         +3 weeks
       </Button>
     </>

@@ -89,6 +89,7 @@ export async function startCheckout(
   for (let round = 0; round < 3; round++) {
     const decision = await withLockedPolicy<Decision>(
       db,
+      actor,
       { policyId: input.policyId, idempotencyKey: crypto.randomUUID(), action: "start_checkout" },
       (tx, snapshot) => decide(tx, actor, snapshot.id, snapshot.entries.reduce((s, e) => s + e.amountCents, 0)),
     );

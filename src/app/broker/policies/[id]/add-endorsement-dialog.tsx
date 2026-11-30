@@ -65,7 +65,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
 
   return (
     <>
-      <Button variant="surface" onClick={() => onOpenChange(true)}>
+      <Button variant="outline" onClick={() => onOpenChange(true)}>
         <Plus /> Add coverage
       </Button>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,7 +80,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
                 type="button"
                 key={c}
                 onClick={() => setCode(c)}
-                className={cn("flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm", code === c && "border-primary/40 bg-primary/5")}
+                className={cn("flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm", code === c && "border-foreground/30 bg-muted/60")}
               >
                 <span className="font-medium">{COVERAGES[c].name}</span>
                 <span className="tabular-nums text-muted-foreground">{formatUSD(COVERAGES[c].annualPremiumCents, { trimZeroCents: true })}/yr</span>

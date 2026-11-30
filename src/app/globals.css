@@ -5,13 +5,17 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-blush: var(--blush);
+  --color-ink: var(--ink);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, monospace;
-  --font-heading: "Switzer", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-body);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -31,6 +35,8 @@
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
+  --color-select-accent: var(--select-accent);
+  --color-select-accent-foreground: var(--select-accent-foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -51,41 +57,52 @@
 }
 
 :root {
-  /* Corgi-portal-inspired tokens (spec §10). */
-  --background: #f4f4f4;
-  --foreground: #313131;
-  --card: #ffffff;
-  --card-foreground: #313131;
-  --popover: #ffffff;
-  --popover-foreground: #313131;
-  --primary: #2563eb;
-  --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #313131;
-  --muted: #f5f5f5;
-  --muted-foreground: #777777;
-  --accent: #ececec;
-  --accent-foreground: #313131;
-  --destructive: #ef4444;
-  --success: #16a34a;
-  --warning: #d97706;
-  --border: #ececec;
-  --input: #ececec;
-  --ring: #2563eb;
-  --chart-1: #2563eb;
-  --chart-2: #1e3a8a;
-  --chart-3: #60a5fa;
-  --chart-4: #64748b;
-  --chart-5: #bfdbfe;
-  --radius: 0.625rem;
-  --sidebar: #f9f9f9;
-  --sidebar-foreground: #313131;
-  --sidebar-primary: #2563eb;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f2f2f2;
-  --sidebar-accent-foreground: #313131;
-  --sidebar-border: #f5f5f5;
-  --sidebar-ring: #2563eb;
+  /*
+   * The Design by Ayelet portal's look (its admin, "Bedrock Finance" layout tokens): a warm off-white page, white
+   * cards outlined by a faint ring, and a near-black primary. Plus success/warning for payment and policy states.
+   */
+  --font-body: var(--font-default), ui-sans-serif, system-ui, sans-serif;
+  --blush: #fff0f0;
+  --ink: #191919;
+  --background: oklch(0.98 0.003 85);
+  --foreground: oklch(0.2 0.01 60);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.25 0.01 60);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0.004 85);
+  --secondary-foreground: oklch(0.3 0.01 60);
+  --muted: oklch(0.955 0.004 85);
+  --muted-foreground: oklch(0.52 0.012 60);
+  --accent: oklch(0.95 0.006 85);
+  --accent-foreground: oklch(0.25 0.01 60);
+  --select-accent: oklch(0.96 0.004 85);
+  --select-accent-foreground: oklch(0.25 0.01 60);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.6 0.15 150);
+  --warning: oklch(0.66 0.15 65);
+  /* Blue for the one action a page is for (Issue policy) and the choices that feed it; primary stays near-black. */
+  --brand: oklch(0.55 0.22 262);
+  --brand-foreground: oklch(0.985 0 0);
+  --border: oklch(0.92 0.005 85);
+  --input: oklch(0.91 0.005 85);
+  --ring: oklch(0.45 0.01 60);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.75rem;
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.96 0.004 85);
+  --sidebar-accent-foreground: oklch(0.2 0.01 60);
+  --sidebar-border: oklch(0.92 0.005 85);
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
@@ -103,6 +120,8 @@
   --muted-foreground: oklch(0.708 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
+  --select-accent: oklch(0.269 0 0);
+  --select-accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -114,12 +133,14 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.922 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  /* Native controls (date pickers, scrollbars) follow the theme too. */
+  color-scheme: dark;
 }
 
 @layer base {
@@ -137,13 +158,12 @@
   }
 }
 @layer components {
-  /* Page titles: Switzer 32px / 500 / -0.8px (spec §10). */
+  /* A page's title: the portal admin's page header (24px, bold, tight). */
   .page-title {
     font-family: var(--font-heading);
-    font-size: 2rem;
-    line-height: 1.15;
-    font-weight: 500;
-    letter-spacing: -0.8px;
-    word-spacing: 0.07em;
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
   }
 }

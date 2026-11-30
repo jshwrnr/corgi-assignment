@@ -6,6 +6,7 @@ import { redactEmailsDeep } from "@/lib/redact";
 import { formatUSD } from "@/domain/money";
 import type { AppDb, Tx } from "../db-types";
 import { postChange } from "../ledger/post";
+import { organizationOfPolicy } from "./organization-of-policy";
 import { failRefund, succeedRefund } from "./refunds";
 
 /** The parts of a Stripe event we read. */
@@ -115,9 +116,10 @@ export async function handleStripeEvent(
 ): Promise<{ duplicate: boolean }> {
   const o = event.data.object;
   const paymentId = paymentIdOf(o);
+  const eventPolicyId = uuid(meta(o).policyId);
   const [stored] = await db
     .insert(integrationEvents)
-    .values({ provider: "stripe", eventId: event.id, type: event.type, payload: redactEmailsDeep(event) as unknown as Obj, policyId: uuid(meta(o).policyId), paymentId })
+    .values({ provider: "stripe", eventId: event.id, type: event.type, payload: redactEmailsDeep(event) as unknown as Obj, policyId: eventPolicyId, paymentId, organizationId: organizationOfPolicy(eventPolicyId) })
     .onConflictDoNothing()
     .returning({ id: integrationEvents.id });
   let eventRowId = stored?.id;

@@ -1,7 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
-/** White card, round gray icon chip, bold title, muted copy, optional pill CTA and footnote (spec §10). */
+/** Nothing here yet, as the Design by Ayelet portal shows it: an outlined box with an icon tile, title and a line of copy. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -16,16 +17,20 @@ export function EmptyState({
   footnote?: ReactNode;
 }) {
   return (
-    <div className="flex gap-4 rounded-2xl bg-card p-6">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
-        <Icon className="size-5 text-foreground/80" />
-      </div>
-      <div className="space-y-1.5">
-        <p className="font-medium">{title}</p>
-        <div className="max-w-lg text-sm text-muted-foreground">{description}</div>
-        {action && <div className="pt-2">{action}</div>}
-        {footnote && <p className="pt-1 text-xs text-muted-foreground">{footnote}</p>}
-      </div>
-    </div>
+    <Empty className="border bg-card">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {(action || footnote) && (
+        <EmptyContent>
+          {action}
+          {footnote && <p className="text-xs text-muted-foreground">{footnote}</p>}
+        </EmptyContent>
+      )}
+    </Empty>
   );
 }

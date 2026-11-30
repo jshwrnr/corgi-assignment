@@ -1,0 +1,105 @@
+"use client";
+
+import { ArrowDownNarrowWide, ArrowDownWideNarrow, Banknote, CircleDot, SearchX, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { EmptyTableRow } from "@/components/empty-table-row";
+import { BalanceBadge, PolicyStatusBadge } from "@/components/policy/status-badge";
+import { RowIcon } from "@/components/row-icon";
+import { SearchField } from "@/components/search-field";
+import { TableCard } from "@/components/table-card";
+import { ALL, DATE_SORTS, type DateSort, ToolbarSelect } from "@/components/toolbar-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate } from "@/domain/dates";
+import type { listPolicies } from "@/server/services/policies";
+
+type PolicyRow = Awaited<ReturnType<typeof listPolicies>>[number];
+
+type StatusFilter = typeof ALL | PolicyRow["status"];
+const STATUSES: { value: StatusFilter; label: string }[] = [
+  { value: ALL, label: "All statuses" },
+  { value: "active", label: "Active" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+type BalanceFilter = typeof ALL | "due" | "credit" | "paid";
+const BALANCES: { value: BalanceFilter; label: string }[] = [
+  { value: ALL, label: "All balances" },
+  { value: "due", label: "Amount due" },
+  { value: "credit", label: "In credit" },
+  { value: "paid", label: "Paid up" },
+];
+const balanceOf = ({ balance }: PolicyRow): Exclude<BalanceFilter, typeof ALL> => (balance.amountDueCents > 0 ? "due" : balance.creditCents > 0 ? "credit" : "paid");
+
+/** The broker's policies, under a toolbar to search them (policy number, customer), filter by status and balance, and sort by start date. */
+export function PoliciesTable({ policies }: { policies: PolicyRow[] }) {
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<StatusFilter>(ALL);
+  const [balance, setBalance] = useState<BalanceFilter>(ALL);
+  const [sort, setSort] = useState<DateSort>("newest");
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return policies
+      .filter((p) => status === ALL || p.status === status)
+      .filter((p) => balance === ALL || balanceOf(p) === balance)
+      .filter((p) => !needle || `${p.policyNumber} ${p.businessName}`.toLowerCase().includes(needle))
+      .sort((a, b) => (sort === "newest" ? b.startOn.localeCompare(a.startOn) : a.startOn.localeCompare(b.startOn)));
+  }, [policies, q, status, balance, sort]);
+
+  const SortIcon = sort === "newest" ? ArrowDownWideNarrow : ArrowDownNarrowWide;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField value={q} onChange={setQ} label="Search policies" />
+        <ToolbarSelect label="Status" icon={CircleDot} value={status} onChange={setStatus} options={STATUSES} />
+        <ToolbarSelect label="Balance" icon={Banknote} value={balance} onChange={setBalance} options={BALANCES} />
+        <ToolbarSelect label="Sort" icon={SortIcon} value={sort} onChange={setSort} options={DATE_SORTS} />
+      </div>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Policy</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead>Term</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Balance</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.length === 0 && (
+              <EmptyTableRow colSpan={5} icon={SearchX}>
+                No policies match your search.
+              </EmptyTableRow>
+            )}
+            {shown.map((p) => (
+              <TableRow key={p.id} className="relative">
+                <TableCell className="font-medium">
+                  <Link
+                    href={`/broker/policies/${p.id}`}
+                    className="flex items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                  >
+                    <RowIcon icon={ShieldCheck} />
+                    {p.policyNumber}
+                  </Link>
+                </TableCell>
+                <TableCell>{p.businessName}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {formatDate(p.startOn)} → {formatDate(p.endOn)}
+                </TableCell>
+                <TableCell>
+                  <PolicyStatusBadge status={p.status} />
+                </TableCell>
+                <TableCell className="text-right">
+                  <BalanceBadge balance={p.balance} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { integrationEvents } from "@/db/schema";
 import { createTestDb } from "../test-db";
 import { listCustomerEmails, listIntegrationEvents } from "./evidence";
 import { addCustomer, ownerOf } from "./fixtures";
+import { organizationOfPolicy } from "./organization-of-policy";
 import { issuePolicy } from "./policies";
 
 async function setup() {
@@ -16,10 +17,10 @@ async function setup() {
     ids.push(r.value.policyId);
   }
   await db.insert(integrationEvents).values([
-    { provider: "resend", eventId: "msg_mine", type: "email.sent", payload: { kind: "policy_issued", subject: "Mine", text: "Hi", intendedTo: "a@b.test", deliveredTo: "inbox@x.com" }, policyId: ids[0], receivedAt: new Date("2026-11-30T10:00:00Z") },
-    { provider: "resend", eventId: "msg_other", type: "email.sent", payload: { kind: "policy_issued", subject: "Other", text: "Hi" }, policyId: ids[1], receivedAt: new Date("2026-11-30T10:01:00Z") },
-    { provider: "resend", eventId: "failed:1", type: "email.failed", payload: { kind: "payment_received", subject: "Failed one", error: "x" }, policyId: ids[0], receivedAt: new Date("2026-11-30T10:02:00Z") },
-    { provider: "stripe", eventId: "evt_1", type: "checkout.session.completed", payload: {}, policyId: ids[0], receivedAt: new Date("2026-11-30T10:03:00Z") },
+    { provider: "resend", eventId: "msg_mine", type: "email.sent", payload: { kind: "policy_issued", subject: "Mine", text: "Hi", intendedTo: "a@b.test", deliveredTo: "inbox@x.com" }, policyId: ids[0], organizationId: organizationOfPolicy(ids[0]!), receivedAt: new Date("2026-11-30T10:00:00Z") },
+    { provider: "resend", eventId: "msg_other", type: "email.sent", payload: { kind: "policy_issued", subject: "Other", text: "Hi" }, policyId: ids[1], organizationId: organizationOfPolicy(ids[1]!), receivedAt: new Date("2026-11-30T10:01:00Z") },
+    { provider: "resend", eventId: "failed:1", type: "email.failed", payload: { kind: "payment_received", subject: "Failed one", error: "x" }, policyId: ids[0], organizationId: organizationOfPolicy(ids[0]!), receivedAt: new Date("2026-11-30T10:02:00Z") },
+    { provider: "stripe", eventId: "evt_1", type: "checkout.session.completed", payload: {}, policyId: ids[0], organizationId: organizationOfPolicy(ids[0]!), receivedAt: new Date("2026-11-30T10:03:00Z") },
   ]);
   return { db, broker, mine, other };
 }

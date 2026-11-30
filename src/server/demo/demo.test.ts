@@ -53,7 +53,7 @@ test("a session for a user removed by Reset demo is no longer valid", async () =
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const [owner] = await db.select().from(users).where(eq(users.email, "owner@mapleandrye.test"));
-  const session = { userId: owner!.id, role: "owner" as const, customerId: owner!.customerId, name: owner!.name, email: owner!.email };
+  const session = { userId: owner!.id, role: "owner" as const, customerId: owner!.customerId, organizationId: null, name: owner!.name, email: owner!.email };
   expect(await sessionStillValid(db, session)).toBe(true);
   await resetDemo(db, broker);
   expect(await sessionStillValid(db, session)).toBe(false);
@@ -105,7 +105,7 @@ test("C1: Brightside (seeded declined card) can pay — the seeded checkout page
   await seedDemo(db, broker);
   const bright = await getPortalByEmail(db, "owner@brightside.test");
   const [u] = await db.select().from(users).where(eq(users.email, "owner@brightside.test"));
-  const owner = { userId: u!.id, role: "owner" as const, customerId: u!.customerId, name: u!.name, email: u!.email };
+  const owner = { userId: u!.id, role: "owner" as const, customerId: u!.customerId, organizationId: null, name: u!.name, email: u!.email };
   const r = await startCheckout(db, withSeedSupport(strictStripe()), owner, { policyId: bright.policies[0]!.snapshot.id, idempotencyKey: crypto.randomUUID() }, { origin: "http://x" });
   expect(r.ok).toBe(true);
 });

@@ -7,6 +7,7 @@ import type { StatementRow } from "@/domain/statement";
 import { buildStatementView } from "@/domain/statement-view";
 import { cn } from "@/lib/utils";
 import type { PolicyEventView, PolicyView } from "@/server/services/policy-view";
+import { TitledSection } from "@/components/titled-section";
 
 const GROUP_TITLES = {
   endorsement_corrected: "Start date corrected",
@@ -54,11 +55,7 @@ export function Statement({ view }: { view: PolicyView }) {
   const events = new Map(view.events.map((e) => [e.id, e]));
   const items = buildStatementView(view.snapshot.entries, view.events);
   return (
-    <section className="space-y-3 rounded-2xl bg-card p-6">
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-heading text-lg font-medium">Statement</h2>
-        <p className="text-xs text-muted-foreground">Tap a line to see how it was calculated.</p>
-      </div>
+    <TitledSection title="Statement" description="Tap a line to see how it was calculated." contentClassName="flex flex-col gap-3">
       <div className="hidden gap-3 border-b pb-2 text-xs text-muted-foreground sm:flex">
         <span className="w-4" />
         <span className="w-24">Date</span>
@@ -71,7 +68,7 @@ export function Statement({ view }: { view: PolicyView }) {
           item.kind === "entry" ? (
             <Row key={item.row.entry.id} row={item.row} events={events} />
           ) : (
-            <div key={item.eventId} className="my-3 rounded-xl border border-primary/20 bg-primary/[0.03] px-3 pt-3">
+            <div key={item.eventId} className="my-3 rounded-xl border bg-muted/50 px-3 pt-3">
               <div className="space-y-1 px-1 pb-2 text-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="font-medium">{GROUP_TITLES[item.eventType]}</p>
@@ -89,6 +86,6 @@ export function Statement({ view }: { view: PolicyView }) {
           ),
         )}
       </div>
-    </section>
+    </TitledSection>
   );
 }

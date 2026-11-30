@@ -30,7 +30,7 @@ export async function cancelPolicy(
   if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   const input = parsed.data;
 
-  return withLockedPolicy(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "cancel_policy" }, async (tx, snapshot) => {
+  return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "cancel_policy" }, async (tx, snapshot) => {
     const plan = planCancellation(snapshot, { cancelOn: input.cancelOn });
     if (!plan.ok) return plan;
     if (plan.value.preview.totalCreditCents !== input.expectedTotalCreditCents) return err("stale_preview", STALE_PREVIEW_MESSAGE);

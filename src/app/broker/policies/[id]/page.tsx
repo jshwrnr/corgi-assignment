@@ -18,14 +18,16 @@ import { AddEndorsementDialog } from "./add-endorsement-dialog";
 import { CancelPolicyDialog } from "./cancel-policy-dialog";
 import { RefundCreditDialog } from "./refund-credit-dialog";
 import { CoverageRowActions } from "./coverage-row-actions";
+import { TableCard } from "@/components/table-card";
+import { TitledSection } from "@/components/titled-section";
 
 export const metadata: Metadata = { title: "Policy" };
 
 function Tile({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <div className="rounded-2xl bg-card p-5">
+    <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <div className="mt-1 font-heading text-2xl font-medium">{children}</div>
+      <div className="mt-1 text-2xl font-semibold tracking-tight">{children}</div>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -52,7 +54,7 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
         <div className="flex flex-wrap items-center gap-3">
           <div className="order-last ml-auto flex flex-wrap gap-2">
             <RefundCreditDialog policyId={snapshot.id} creditCents={balance.creditCents} payments={view.payments} />
-            <Button asChild variant="surface">
+            <Button asChild variant="outline">
               <Link href={`/broker/customers/${view.customer.id}/view/billing/${snapshot.id}`}>
                 <Eye /> View as customer
               </Link>
@@ -83,31 +85,30 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           </Tile>
         ) : (
           <Tile label="Amount due" hint={balance.amountDueCents > 0 ? "Waiting on the customer" : "All paid up"}>
-            <Money cents={balance.amountDueCents} className={balance.amountDueCents > 0 ? "text-primary" : undefined} />
+            <Money cents={balance.amountDueCents} />
           </Tile>
         )}
       </div>
 
-      <section className="space-y-3 rounded-2xl bg-card p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-heading text-lg font-medium">Coverage</h2>
-            {snapshot.cancelledOn && <p className="text-sm text-muted-foreground">All coverage ended {formatDate(snapshot.cancelledOn)}, when the policy was cancelled. Charges below are what was billed; the ledger shows the credits.</p>}
-          </div>
-          <AddEndorsementDialog snapshot={snapshot} asOf={asOf.date} />
-        </div>
-        <CoverageTable lines={snapshot.lines} current={view.lineCurrent} actions={(line) => <CoverageRowActions snapshot={snapshot} line={line} />} />
-      </section>
+      <TitledSection
+        title="Coverage"
+        description={snapshot.cancelledOn ? `All coverage ended ${formatDate(snapshot.cancelledOn)}, when the policy was cancelled. Charges below are what was billed; the ledger shows the credits.` : undefined}
+        action={<AddEndorsementDialog snapshot={snapshot} asOf={asOf.date} />}
+      >
+        <TableCard variant="plain">
+          <CoverageTable lines={snapshot.lines} current={view.lineCurrent} actions={(line) => <CoverageRowActions snapshot={snapshot} line={line} />} />
+        </TableCard>
+      </TitledSection>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <section className="space-y-3 rounded-2xl bg-card p-6">
-          <h2 className="font-heading text-lg font-medium">Ledger</h2>
-          <LedgerTable entries={snapshot.entries} />
-        </section>
-        <section className="h-fit space-y-4 rounded-2xl bg-card p-6">
-          <h2 className="font-heading text-lg font-medium">History</h2>
+        <TitledSection title="Ledger" className="min-w-0">
+          <TableCard variant="plain">
+            <LedgerTable entries={snapshot.entries} />
+          </TableCard>
+        </TitledSection>
+        <TitledSection title="History" className="h-fit">
           <Timeline events={view.events} />
-        </section>
+        </TitledSection>
       </div>
       <PaymentsList payments={view.payments} />
     </>

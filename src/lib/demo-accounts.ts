@@ -10,7 +10,11 @@ export const DEMO_CUSTOMER = {
   email: "owner@mapleandrye.test",
 } as const;
 
-export const BROKERAGE_NAME = "Harbor Lane Insurance";
+/**
+ * The brokerage the demo businesses belong to. Created by migration 0006 (which moved the data that existed
+ * before organizations into it); "Reset demo" rebuilds its businesses and leaves every other organization alone.
+ */
+export const DEMO_ORGANIZATION = { id: "2007303d-30b3-4561-9a57-39ffd252dff9", name: "Harbor Lane Insurance" } as const;
 
 /** Seeded businesses (fictional). All owners use the demo owner password. */
 export const DEMO_CUSTOMERS = [

@@ -1,4 +1,8 @@
+import { CreditCard } from "lucide-react";
+import { EmptyTableRow } from "@/components/empty-table-row";
 import { Money } from "@/components/money";
+import { TableCard } from "@/components/table-card";
+import { TitledSection } from "@/components/titled-section";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PaymentView } from "@/server/services/policy-view";
 import { PaymentStatusBadge } from "./payment-status-badge";
@@ -8,14 +12,8 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short",
 /** Every payment attempt and refund, including pending and failed ones (which never touch the balance). */
 export function PaymentsList({ payments }: { payments: PaymentView[] }) {
   return (
-    <section className="space-y-3 rounded-2xl bg-card p-6">
-      <div>
-        <h2 className="font-heading text-lg font-medium">Payments & refunds</h2>
-        <p className="text-sm text-muted-foreground">Processed by Stripe (test mode). Only paid and refunded amounts change the balance.</p>
-      </div>
-      {payments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No payments yet.</p>
-      ) : (
+    <TitledSection title="Payments & refunds" description="Processed by Stripe (test mode). Only paid and refunded amounts change the balance.">
+      <TableCard variant="plain">
         <Table>
           <TableHeader>
             <TableRow>
@@ -26,6 +24,11 @@ export function PaymentsList({ payments }: { payments: PaymentView[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
+            {payments.length === 0 && (
+              <EmptyTableRow colSpan={4} icon={CreditCard}>
+                No payments yet. Payments and refunds through Stripe show up here, with their status.
+              </EmptyTableRow>
+            )}
             {payments.map((p) => (
               <TableRow key={p.id}>
                 <TableCell className="align-top text-muted-foreground">{when(p.createdAt)}</TableCell>
@@ -46,7 +49,7 @@ export function PaymentsList({ payments }: { payments: PaymentView[] }) {
             ))}
           </TableBody>
         </Table>
-      )}
-    </section>
+      </TableCard>
+    </TitledSection>
   );
 }

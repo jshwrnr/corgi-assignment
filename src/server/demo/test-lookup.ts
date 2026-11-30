@@ -7,7 +7,7 @@ import { getCustomerPortal } from "../services/portal";
 export async function getPortalByEmail(db: AppDb, email: string) {
   const [u] = await db.select().from(users).where(eq(users.email, email));
   if (!u?.customerId) throw new Error(`no owner ${email}`);
-  const portal = await getCustomerPortal(db, { userId: u.id, role: "owner", customerId: u.customerId, name: u.name, email: u.email }, u.customerId);
+  const portal = await getCustomerPortal(db, { userId: u.id, role: "owner", customerId: u.customerId, organizationId: null, name: u.name, email: u.email }, u.customerId);
   if (!portal) throw new Error("no portal");
   return portal;
 }

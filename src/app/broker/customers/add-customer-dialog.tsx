@@ -53,7 +53,7 @@ export function AddCustomerDialog() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button variant="white" onClick={() => setOpen(true)}>
         <Plus /> New customer
       </Button>
       <CustomerDialog open={open} onOpenChange={setOpen} />

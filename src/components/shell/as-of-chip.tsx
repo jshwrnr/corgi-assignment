@@ -8,8 +8,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { type CalendarDate, formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
 
+/** Blue when the demo clock is set (fixed, not the theme's primary, which is near-black); grey when it shows today. */
 const chipClass = (isOverride: boolean) =>
-  cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm", isOverride ? "bg-primary/10 text-[#1d4ed8]" : "bg-muted text-muted-foreground");
+  cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm", isOverride ? "bg-[#2563eb]/10 text-[#1d4ed8]" : "bg-muted text-muted-foreground");
 
 /** Header date chip. Brokers can click it to move the demo clock; owners only see the date. */
 export function AsOfChip({ date, isOverride, canChange }: { date: CalendarDate; isOverride: boolean; canChange: boolean }) {
@@ -45,7 +46,7 @@ export function AsOfChip({ date, isOverride, canChange }: { date: CalendarDate; 
           className={cn(
             chipClass(isOverride),
             "cursor-pointer outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
-            isOverride ? "hover:bg-primary/15 data-[state=open]:bg-primary/15" : "hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
+            isOverride ? "hover:bg-[#2563eb]/15 data-[state=open]:bg-[#2563eb]/15" : "hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
           )}
         >
           {label}

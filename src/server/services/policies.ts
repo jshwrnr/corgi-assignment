@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { coverageLines, customers, ledgerEntries, policies } from "@/db/schema";
 import { computeBalance } from "@/domain/balance";
@@ -46,7 +46,8 @@ export async function issuePolicy(
   raw: z.input<typeof issuePolicyInput>,
   ctx: { asOf: CalendarDate },
 ): Promise<Result<IssuedPolicy>> {
-  if (actor.role !== "broker") return err("forbidden", "Only brokers can issue policies.");
+  if (actor.role !== "broker" || !actor.organizationId) return err("forbidden", "Only brokers can issue policies.");
+  const organizationId = actor.organizationId;
   const parsed = issuePolicyInput.safeParse(raw);
   if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   const input = parsed.data;
@@ -55,7 +56,11 @@ export async function issuePolicy(
 
   return db.transaction((tx) =>
     withIdempotency<IssuedPolicy>(tx, input.idempotencyKey, "issue_policy", async () => {
-      const [customer] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, input.customerId)).limit(1);
+      const [customer] = await tx
+        .select({ id: customers.id })
+        .from(customers)
+        .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, organizationId)))
+        .limit(1);
       if (!customer) return err("customer_not_found", "That customer doesn't exist.");
 
       const policy = await insertPolicyRow(tx, { customerId: customer.id, startOn: input.startOn, endOn: input.endOn });
@@ -85,8 +90,10 @@ export async function issuePolicy(
   );
 }
 
+/** A policyholder's own policies, or every policy in the broker's organization. */
 export async function listPolicies(db: AppDb, actor: SessionUser) {
   if (actor.role === "owner" && !actor.customerId) return [];
+  if (actor.role === "broker" && !actor.organizationId) return [];
   const rows = await db
     .select({
       id: policies.id,
@@ -101,7 +108,7 @@ export async function listPolicies(db: AppDb, actor: SessionUser) {
     .from(policies)
     .innerJoin(customers, eq(customers.id, policies.customerId))
     .leftJoin(ledgerEntries, eq(ledgerEntries.policyId, policies.id))
-    .where(actor.role === "owner" ? eq(policies.customerId, actor.customerId!) : undefined)
+    .where(actor.role === "owner" ? eq(policies.customerId, actor.customerId!) : eq(customers.organizationId, actor.organizationId!))
     .groupBy(policies.id, customers.businessName)
     .orderBy(desc(policies.createdAt));
   return rows.map(({ balanceCents, ...r }) => ({ ...r, balance: computeBalance([{ amountCents: Number(balanceCents) }]) }));

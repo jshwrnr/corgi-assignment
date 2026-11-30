@@ -7,14 +7,11 @@ import type { CancellationPreview } from "@/domain/cancellation";
 import type { CorrectionPreview } from "@/domain/correction";
 import { describeCorrectionForCustomer, describeEventForCustomer } from "@/domain/customer-copy";
 import type { CalendarDate } from "@/domain/dates";
-import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
-import { getPolicyView, type PolicyView } from "../services/policy-view";
+import { getPolicyViewUnchecked, type PolicyView } from "../services/policy-view";
 import type { Mailer } from "./mailer";
 import { type EmailKind, sendLogged } from "./send";
 import * as t from "./templates";
-
-const SYSTEM: SessionUser = { userId: "system", role: "broker", customerId: null, name: "Policyline", email: "system@policyline.test" };
 
 /**
  * Customer notifications. Each loads the policy fresh, renders a template and sends it through `sendLogged`
@@ -23,7 +20,7 @@ const SYSTEM: SessionUser = { userId: "system", role: "broker", customerId: null
 export function makeNotifier(db: AppDb, mailer: Mailer, deliverTo: string) {
   async function send(policyId: string, kind: EmailKind, key: string, build: (view: PolicyView, ctx: t.EmailContext) => t.Email | null) {
     try {
-      const view = await getPolicyView(db, SYSTEM, policyId);
+      const view = await getPolicyViewUnchecked(db, policyId);
       if (!view) return;
       const ctx: t.EmailContext = { businessName: view.customer.businessName, contactName: view.customer.contactName, policyNumber: view.policyNumber, intendedTo: view.customer.email };
       const email = build(view, ctx);

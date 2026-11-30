@@ -9,6 +9,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        // Blue, for the one action a page is for (Issue policy).
+        brand: "bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand/40",
         outline:
           "border-border bg-card hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         // A field that opens a list (a searchable select): white like the inputs and selects beside it, never grey.

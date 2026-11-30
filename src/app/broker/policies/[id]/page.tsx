@@ -94,20 +94,19 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
         title="Coverage"
         description={snapshot.cancelledOn ? `All coverage ended ${formatDate(snapshot.cancelledOn)}, when the policy was cancelled. Charges below are what was billed; the ledger shows the credits.` : undefined}
         action={<AddEndorsementDialog snapshot={snapshot} asOf={asOf.date} />}
-        bare
       >
-        <TableCard>
+        <TableCard variant="plain">
           <CoverageTable lines={snapshot.lines} current={view.lineCurrent} actions={(line) => <CoverageRowActions snapshot={snapshot} line={line} />} />
         </TableCard>
       </TitledSection>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <TitledSection title="Ledger" bare className="flex min-w-0 flex-col gap-3">
-          <TableCard>
+        <TitledSection title="Ledger" className="min-w-0">
+          <TableCard variant="plain">
             <LedgerTable entries={snapshot.entries} />
           </TableCard>
         </TitledSection>
-        <TitledSection title="History" className="flex h-fit flex-col gap-3">
+        <TitledSection title="History" className="h-fit">
           <Timeline events={view.events} />
         </TitledSection>
       </div>

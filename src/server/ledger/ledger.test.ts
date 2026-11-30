@@ -11,7 +11,7 @@ import { loadPolicySnapshot } from "./snapshot";
 
 async function seedPolicy() {
   const { db, broker } = await createTestDb();
-  const [c] = await db.insert(customers).values({ businessName: "Test Co", contactName: "T", email: "t@test.test" }).returning();
+  const [c] = await db.insert(customers).values({ organizationId: broker.organizationId!, businessName: "Test Co", contactName: "T", email: "t@test.test" }).returning();
   const [p] = await db.insert(policies).values({ customerId: c!.id, policyNumber: "PL-T-1", startOn: "2026-10-01", endOn: "2027-10-01" }).returning();
   const [gl, cy] = await db.insert(coverageLines).values([
     { policyId: p!.id, coverageCode: "gl", annualPremiumCents: 180000, effectiveOn: "2026-10-01", source: "issuance" },

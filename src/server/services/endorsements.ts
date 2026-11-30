@@ -42,7 +42,7 @@ export async function addEndorsement(
   if (!parsed.success) return invalid(parsed.error);
   const input = parsed.data;
 
-  return withLockedPolicy(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "add_endorsement" }, async (tx, snapshot) => {
+  return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "add_endorsement" }, async (tx, snapshot) => {
     const lineId = crypto.randomUUID();
     const annualPremiumCents = COVERAGES[input.coverageCode].annualPremiumCents;
     const plan = planEndorsement(snapshot, { coverageLineId: lineId, coverageCode: input.coverageCode, annualPremiumCents, effectiveOn: input.effectiveOn });
@@ -91,7 +91,7 @@ export async function correctEffectiveDate(
   if (!parsed.success) return invalid(parsed.error);
   const input = parsed.data;
 
-  return withLockedPolicy(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "correct_effective_date" }, async (tx, snapshot) => {
+  return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "correct_effective_date" }, async (tx, snapshot) => {
     const plan = planEffectiveDateCorrection(snapshot, { coverageLineId: input.coverageLineId, newEffectiveOn: input.newEffectiveOn });
     if (!plan.ok) return plan;
     const [reversal] = plan.value.entries;
@@ -138,7 +138,7 @@ export async function voidEndorsement(
   if (!parsed.success) return invalid(parsed.error);
   const input = parsed.data;
 
-  return withLockedPolicy(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "void_endorsement" }, async (tx, snapshot) => {
+  return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "void_endorsement" }, async (tx, snapshot) => {
     const plan = planVoid(snapshot, { coverageLineId: input.coverageLineId });
     if (!plan.ok) return plan;
     if (plan.value.entries[0].reversesEntryId !== input.expectedChargeEntryId) return err("stale_preview", STALE_PREVIEW_MESSAGE);

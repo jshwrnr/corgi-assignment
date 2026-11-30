@@ -12,8 +12,8 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short",
 /** Every payment attempt and refund, including pending and failed ones (which never touch the balance). */
 export function PaymentsList({ payments }: { payments: PaymentView[] }) {
   return (
-    <TitledSection title="Payments & refunds" description="Processed by Stripe (test mode). Only paid and refunded amounts change the balance." bare>
-      <TableCard>
+    <TitledSection title="Payments & refunds" description="Processed by Stripe (test mode). Only paid and refunded amounts change the balance.">
+      <TableCard variant="plain">
         <Table>
           <TableHeader>
             <TableRow>

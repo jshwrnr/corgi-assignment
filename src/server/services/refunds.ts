@@ -37,7 +37,7 @@ export async function refundCredit(
   const input = parsed.data;
 
   type Planned = { refundPaymentId: string; paymentIntentId: string; amountCents: Cents }[];
-  const planned = await withLockedPolicy<Planned>(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "refund_credit" }, async (tx, snapshot) => {
+  const planned = await withLockedPolicy<Planned>(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "refund_credit" }, async (tx, snapshot) => {
     const all = await tx.select().from(payments).where(eq(payments.policyId, snapshot.id));
     if (all.some((p) => p.direction === "out" && p.status === "pending")) return err("refund_pending", "A refund is already on its way. Wait for Stripe to confirm it.");
     const credit = -computeBalance(snapshot.entries).balanceCents;

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { resetDemoAction } from "@/server/actions/demo";
 
-export function ResetDemo() {
+export function ResetDemo({ organizationName }: { organizationName: string }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +38,8 @@ export function ResetDemo() {
           <DialogHeader>
             <DialogTitle>Reset the demo?</DialogTitle>
             <DialogDescription>
-              This deletes every customer, policy, charge and payment and recreates the three demo businesses. The Integrations log (real Stripe and Resend events) is kept. Customers you created will lose their logins.
+              This deletes every customer, policy, charge and payment in {organizationName} and recreates its three demo businesses. Customers you created there lose
+              their logins. Other organizations and the Integrations log (real Stripe and Resend events) are kept.
             </DialogDescription>
           </DialogHeader>
           {error && <p className="text-sm text-destructive">{error}</p>}

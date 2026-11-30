@@ -30,7 +30,8 @@ export function generatePassword(): string {
 }
 
 export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input<typeof createCustomerInput>): Promise<Result<CreatedCustomer>> {
-  if (actor.role !== "broker") return err("forbidden", "Only brokers can add customers.");
+  if (actor.role !== "broker" || !actor.organizationId) return err("forbidden", "Only brokers can add customers.");
+  const organizationId = actor.organizationId;
   const parsed = createCustomerInput.safeParse(raw);
   if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
   const input = parsed.data;
@@ -42,7 +43,7 @@ export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input
       if (taken) return err("email_taken", "Someone already uses that email to log in.");
       const [customer] = await tx
         .insert(customers)
-        .values({ businessName: input.businessName, contactName: input.contactName, email: input.email })
+        .values({ organizationId, businessName: input.businessName, contactName: input.contactName, email: input.email })
         .returning({ id: customers.id });
       password = generatePassword();
       await tx.insert(users).values({
@@ -60,8 +61,9 @@ export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input
   return result;
 }
 
+/** The customers of the organization the broker is working in. */
 export async function listCustomers(db: AppDb, actor: SessionUser) {
-  if (actor.role !== "broker") return [];
+  if (actor.role !== "broker" || !actor.organizationId) return [];
   return db
     .select({
       id: customers.id,
@@ -73,6 +75,7 @@ export async function listCustomers(db: AppDb, actor: SessionUser) {
     })
     .from(customers)
     .leftJoin(policies, eq(policies.customerId, customers.id))
+    .where(eq(customers.organizationId, actor.organizationId))
     .groupBy(customers.id)
     .orderBy(desc(customers.createdAt));
 }

@@ -1,17 +1,17 @@
 import type { ReactNode } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 /**
- * A titled part of a page, as the Design by Ayelet portal lays them out: the title (and an optional line under it)
- * above its card, outside it, with an action at the title's right. `bare` leaves out the card, for what has its own
- * box (a table card). `contentClassName` lays out the card's inside in place of the usual column.
+ * A titled part of a page: a card with its title (and an optional line under it) at the top inside it, an action at
+ * the title's right, and the content below, inside the card's padding (a table goes in its own bordered TableCard).
+ * `contentClassName` lays out the card's inside in place of the usual column.
  */
 export function TitledSection({
   title,
   description,
   action,
   contentClassName,
-  bare = false,
   className,
   children,
 }: {
@@ -19,26 +19,17 @@ export function TitledSection({
   description?: ReactNode;
   action?: ReactNode;
   contentClassName?: string;
-  bare?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className={className ?? "flex flex-col gap-3"}>
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-        </div>
-        {action}
-      </div>
-      {bare ? (
-        children
-      ) : (
-        <Card>
-          <CardContent className={contentClassName ?? "flex flex-col gap-4"}>{children}</CardContent>
-        </Card>
-      )}
-    </section>
+    <Card className={className}>
+      <CardHeader className={cn(!description && "items-center")}>
+        <CardTitle className="text-base font-semibold">{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+        {action && <CardAction>{action}</CardAction>}
+      </CardHeader>
+      <CardContent className={contentClassName ?? "flex flex-col gap-4"}>{children}</CardContent>
+    </Card>
   );
 }

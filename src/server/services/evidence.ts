@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { integrationEvents, policies } from "@/db/schema";
+import { customers, integrationEvents, policies } from "@/db/schema";
+import { canSeeCustomer } from "../auth/access";
 import type { SessionUser } from "../auth/session";
 import type { DbOrTx } from "../db-types";
 
@@ -19,9 +20,10 @@ export interface SentEmail {
   policyNumber: string | null;
 }
 
-/** Emails sent about a customer's policies (the Documents page). Owners only see their own. */
+/** Emails sent about a customer's policies (the Documents page). Owners only see their own; brokers their organization's. */
 export async function listCustomerEmails(db: DbOrTx, viewer: SessionUser, customerId: string): Promise<SentEmail[]> {
-  if (viewer.role === "owner" && viewer.customerId !== customerId) return [];
+  const [customer] = await db.select({ id: customers.id, organizationId: customers.organizationId }).from(customers).where(eq(customers.id, customerId)).limit(1);
+  if (!customer || !canSeeCustomer(viewer, customer)) return [];
   const rows = await db
     .select({ e: integrationEvents, policyId: policies.id, policyNumber: policies.policyNumber })
     .from(integrationEvents)
@@ -57,14 +59,14 @@ export interface IntegrationEventRow {
   payload: unknown;
 }
 
-/** Every Stripe webhook and Resend send (the broker's Integrations page — sandbox evidence). */
+/** Every Stripe webhook and Resend send about the broker's organization (the Integrations page — sandbox evidence). */
 export async function listIntegrationEvents(db: DbOrTx, viewer: SessionUser, filter: { provider?: "stripe" | "resend"; limit?: number }): Promise<IntegrationEventRow[]> {
-  if (viewer.role !== "broker") return [];
+  if (viewer.role !== "broker" || !viewer.organizationId) return [];
   const rows = await db
     .select({ e: integrationEvents, policyNumber: policies.policyNumber })
     .from(integrationEvents)
     .leftJoin(policies, eq(policies.id, integrationEvents.policyId))
-    .where(filter.provider ? inArray(integrationEvents.provider, [filter.provider]) : undefined)
+    .where(and(eq(integrationEvents.organizationId, viewer.organizationId), filter.provider ? inArray(integrationEvents.provider, [filter.provider]) : undefined))
     .orderBy(desc(integrationEvents.receivedAt))
     .limit(filter.limit ?? 200);
   return rows.map(({ e, policyNumber }) => ({

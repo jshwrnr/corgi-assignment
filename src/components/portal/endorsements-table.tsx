@@ -1,8 +1,11 @@
 "use client";
 
-import { Signature } from "lucide-react";
-import { useState } from "react";
+import { ArrowDownNarrowWide, ArrowDownWideNarrow, ListFilter, SearchX, Shield, Signature } from "lucide-react";
+import { useMemo, useState } from "react";
 import { EmptyTableRow } from "@/components/empty-table-row";
+import { RowIcon } from "@/components/row-icon";
+import { SearchField } from "@/components/search-field";
+import { ALL, DATE_SORTS, type DateSort, policyOptions, ToolbarSelect } from "@/components/toolbar-select";
 import { Money } from "@/components/money";
 import { describeEvent } from "@/components/policy/timeline";
 import { Badge } from "@/components/ui/badge";
@@ -14,13 +17,42 @@ import { ENDORSEMENT_TAGS, type EndorsementRow } from "./endorsement-rows";
 import { PolicyLink } from "./policy-link";
 import { TableCard } from "@/components/table-card";
 
-/** Every change to the business's policies in one table; a row opens the full explanation. */
+const KINDS = [{ value: ALL, label: "All changes" }, ...Object.entries(ENDORSEMENT_TAGS).map(([value, label]) => ({ value, label }))];
+
+/**
+ * Every change to the business's policies in one table, under a toolbar to search them, filter them by policy and
+ * kind, and sort them by when they were made; a row opens the full explanation.
+ */
 export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: EndorsementRow[]; coverageHref: string; replaceNav?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((r) => r.event.id === openId) ?? null;
+  const [q, setQ] = useState("");
+  const [policy, setPolicy] = useState(ALL);
+  const [kind, setKind] = useState(ALL);
+  const [sort, setSort] = useState<DateSort>("newest");
+
+  const policies = useMemo(() => policyOptions(rows), [rows]);
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return rows
+      .filter((r) => policy === ALL || r.policyId === policy)
+      .filter((r) => kind === ALL || r.event.type === kind)
+      .filter((r) => !needle || `${describeEvent(r.event).title} ${ENDORSEMENT_TAGS[r.event.type]} ${r.policyNumber} ${r.event.reason ?? ""}`.toLowerCase().includes(needle))
+      .sort((a, b) => (sort === "newest" ? b.event.createdAt.localeCompare(a.event.createdAt) : a.event.createdAt.localeCompare(b.event.createdAt)));
+  }, [rows, q, policy, kind, sort]);
+
+  const SortIcon = sort === "newest" ? ArrowDownWideNarrow : ArrowDownNarrowWide;
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField value={q} onChange={setQ} label="Search changes" />
+        <ToolbarSelect label="Policy" icon={Shield} value={policy} onChange={setPolicy} options={policies} />
+        <ToolbarSelect label="Kind of change" icon={ListFilter} value={kind} onChange={setKind} options={KINDS} />
+        <ToolbarSelect label="Sort" icon={SortIcon} value={sort} onChange={setSort} options={DATE_SORTS} />
+      </div>
+
       <TableCard>
         <Table>
           <TableHeader>
@@ -35,7 +67,8 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
             {rows.length === 0 && (
               <EmptyTableRow colSpan={4} icon={Signature}>No changes yet. When your broker changes a policy partway through its term, like adding cyber coverage, it shows up here with what it cost.</EmptyTableRow>
             )}
-            {rows.map(({ event, policyId, policyNumber, netCents }) => {
+            {rows.length > 0 && shown.length === 0 && <EmptyTableRow colSpan={4} icon={SearchX}>No changes match your search.</EmptyTableRow>}
+            {shown.map(({ event, policyId, policyNumber, netCents }) => {
               const d = describeEvent(event);
               return (
                 <TableRow key={event.id} className="relative cursor-pointer">
@@ -46,9 +79,7 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
                       onClick={() => setOpenId(event.id)}
                       className="flex w-full min-w-0 items-center gap-3 text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
                     >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
-                        <d.icon className="size-4" />
-                      </span>
+                      <RowIcon icon={d.icon} />
                       <span className="truncate">{d.title}</span>
                       <Badge variant="secondary">{ENDORSEMENT_TAGS[event.type]}</Badge>
                     </button>
@@ -72,7 +103,7 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
           {open && <EndorsementDetail row={open} />}
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 

@@ -1,66 +1,61 @@
 "use client";
 
-import { CalendarClock, ChevronsUpDownIcon } from "lucide-react";
+import { CalendarClock, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { DemoClockForm } from "@/components/demo-clock-form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type CalendarDate, formatDate } from "@/domain/dates";
+import { cn } from "@/lib/utils";
 
-/**
- * The demo clock, in the sidebar's foot above the signed-in person. Brokers can click it to move the clock; owners
- * only see the date (with a tooltip on what it means).
- */
-export function AsOfMenuItem({ date, isOverride, canChange }: { date: CalendarDate; isOverride: boolean; canChange: boolean }) {
+/** Blue when the demo clock is set (fixed, not the theme's primary, which is near-black); grey when it shows today. */
+const chipClass = (isOverride: boolean) =>
+  cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm", isOverride ? "bg-[#2563eb]/10 text-[#1d4ed8]" : "bg-muted text-muted-foreground");
+
+/** Header date chip. Brokers can click it to move the demo clock; owners only see the date. */
+export function AsOfChip({ date, isOverride, canChange }: { date: CalendarDate; isOverride: boolean; canChange: boolean }) {
   const [open, setOpen] = useState(false);
-  const { isMobile } = useSidebar();
   const label = (
     <>
-      <CalendarClock />
-      <span className="grid flex-1 text-left leading-tight">
-        <span className="truncate font-medium">As of {formatDate(date)}</span>
-        <span className="truncate text-xs text-muted-foreground">{isOverride ? "Demo clock" : "Today"}</span>
-      </span>
+      <CalendarClock className="size-4" />
+      <span className="hidden sm:inline">As of</span> {formatDate(date)}
     </>
   );
 
   if (!canChange) {
     return (
-      <SidebarMenuItem>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <SidebarMenuButton size="lg" className="cursor-default hover:bg-transparent active:bg-transparent">
-              {label}
-            </SidebarMenuButton>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="max-w-64">
-            {isOverride
-              ? "Demo clock is set. The app behaves as if today were this date. Brokers can reset it in Settings."
-              : "Today's date. Brokers can move the demo clock in Settings to show changes over time."}
-          </TooltipContent>
-        </Tooltip>
-      </SidebarMenuItem>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={chipClass(isOverride)}>{label}</span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64">
+          {isOverride
+            ? "Demo clock is set. The app behaves as if today were this date. Brokers can reset it in Settings."
+            : "Today's date. Brokers can move the demo clock in Settings to show changes over time."}
+        </TooltipContent>
+      </Tooltip>
     );
   }
 
   return (
-    <SidebarMenuItem>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <SidebarMenuButton
-            size="lg"
-            aria-label={`As of ${formatDate(date)}. Change demo clock`}
-            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-          >
-            {label}
-            <ChevronsUpDownIcon className="ml-auto size-4" />
-          </SidebarMenuButton>
-        </PopoverTrigger>
-        <PopoverContent side={isMobile ? "top" : "right"} align="end" sideOffset={4} className="w-80 p-4" onOpenAutoFocus={(e) => e.preventDefault()}>
-          <DemoClockForm asOf={date} isOverride={isOverride} compact onSaved={() => setOpen(false)} />
-        </PopoverContent>
-      </Popover>
-    </SidebarMenuItem>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`As of ${formatDate(date)}. Change demo clock`}
+          className={cn(
+            chipClass(isOverride),
+            "cursor-pointer outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+            isOverride ? "hover:bg-[#2563eb]/15 data-[state=open]:bg-[#2563eb]/15" : "hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
+          )}
+        >
+          {label}
+          <ChevronDown className="size-3.5 opacity-60" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-4" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DemoClockForm asOf={date} isOverride={isOverride} compact onSaved={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
   );
 }

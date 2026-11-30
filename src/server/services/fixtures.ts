@@ -10,4 +10,4 @@ export async function addCustomer(db: AppDb, broker: SessionUser, name = "Bright
   return r.value.customerId;
 }
 
-export const ownerOf = (broker: SessionUser, customerId: string): SessionUser => ({ ...broker, role: "owner", customerId });
+export const ownerOf = (broker: SessionUser, customerId: string): SessionUser => ({ ...broker, role: "owner", customerId, organizationId: null });

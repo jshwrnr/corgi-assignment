@@ -8,6 +8,8 @@ const sessionUserSchema = z.object({
   userId: z.string(),
   role: z.enum(["broker", "owner"]),
   customerId: z.string().nullable(),
+  /** Brokers: the organization they're working in (they must be a member). Policyholders: null. */
+  organizationId: z.string().nullable(),
   name: z.string(),
   email: z.string(),
 });

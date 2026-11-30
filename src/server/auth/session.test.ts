@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { type SessionUser, signSession, verifySession } from "./session";
 
 const secret = "s".repeat(48);
-const user: SessionUser = { userId: "u1", role: "owner", customerId: "c1", name: "Sam Ortiz", email: "owner@mapleandrye.test" };
+const user: SessionUser = { userId: "u1", role: "owner", customerId: "c1", organizationId: null, name: "Sam Ortiz", email: "owner@mapleandrye.test" };
 
 test("round-trips a session", async () => {
   const token = await signSession(user, secret);

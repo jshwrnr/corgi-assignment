@@ -202,7 +202,7 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
             {error}
           </p>
         )}
-        <Button className="w-full" disabled={pending || !preview?.ok || !customerId} onClick={submit}>
+        <Button variant="brand" size="lg" className="w-full" disabled={pending || !preview?.ok || !customerId} onClick={submit}>
           {pending ? "Issuing…" : "Issue policy"}
         </Button>
       </aside>
@@ -213,8 +213,8 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
 function CoverageOption({ code, checked, disabled, onToggle }: { code: CoverageCode; checked: boolean; disabled?: boolean; onToggle: (on: boolean) => void }) {
   const c = COVERAGES[code];
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 has-[:disabled]:cursor-default has-data-[state=checked]:border-foreground/30 has-data-[state=checked]:bg-muted/60">
-      <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(v === true)} className="mt-0.5" />
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 has-[:disabled]:cursor-default has-data-[state=checked]:border-brand has-data-[state=checked]:bg-brand/5">
+      <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(v === true)} className="mt-0.5 disabled:opacity-100 data-checked:border-brand data-checked:bg-brand data-checked:text-brand-foreground" />
       <div className="flex-1 space-y-1">
         <div className="flex items-center justify-between gap-3">
           <span className="font-medium">

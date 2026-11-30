@@ -6,6 +6,7 @@ import { chargeInForce, currentEffectiveOn } from "@/domain/charge-in-force";
 import type { CalendarDate } from "@/domain/dates";
 import type { Cents } from "@/domain/money";
 import type { PolicySnapshot } from "@/domain/types";
+import { canSeeCustomer } from "../auth/access";
 import type { SessionUser } from "../auth/session";
 import type { DbOrTx } from "../db-types";
 import { loadPolicySnapshot } from "../ledger/snapshot";
@@ -45,17 +46,32 @@ export interface PolicyView {
   lineCurrent: Record<string, { effectiveOn: CalendarDate; chargeCents: Cents; chargeEntryId: string } | null>;
 }
 
-/** Everything a policy page shows. `null` when missing or when an owner asks for another business's policy. */
+/**
+ * Everything a policy page shows. `null` when missing, or when the viewer can't see it: an owner asking for
+ * another business's policy, or a broker asking for another organization's.
+ */
 export async function getPolicyView(db: DbOrTx, viewer: SessionUser, policyId: string): Promise<PolicyView | null> {
+  return loadPolicyView(db, policyId, (customer) => canSeeCustomer(viewer, customer));
+}
+
+/** For the system itself (customer emails after a change): no viewer, so no access check. */
+export function getPolicyViewUnchecked(db: DbOrTx, policyId: string): Promise<PolicyView | null> {
+  return loadPolicyView(db, policyId, () => true);
+}
+
+async function loadPolicyView(db: DbOrTx, policyId: string, allowed: (customer: { id: string; organizationId: string }) => boolean): Promise<PolicyView | null> {
   if (!z.uuid().safeParse(policyId).success) return null;
   const [head] = await db
-    .select({ policyNumber: policies.policyNumber, customer: { id: customers.id, businessName: customers.businessName, contactName: customers.contactName, email: customers.email } })
+    .select({
+      policyNumber: policies.policyNumber,
+      organizationId: customers.organizationId,
+      customer: { id: customers.id, businessName: customers.businessName, contactName: customers.contactName, email: customers.email },
+    })
     .from(policies)
     .innerJoin(customers, eq(customers.id, policies.customerId))
     .where(eq(policies.id, policyId))
     .limit(1);
-  if (!head) return null;
-  if (viewer.role === "owner" && viewer.customerId !== head.customer.id) return null;
+  if (!head || !allowed({ id: head.customer.id, organizationId: head.organizationId })) return null;
 
   const [snapshot, events, paymentRows] = await Promise.all([
     loadPolicySnapshot(db, policyId),

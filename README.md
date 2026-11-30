@@ -25,7 +25,9 @@ Other seeded owners (same password): `owner@brightside.test` (card declined, $1,
 3. **View as customer** (or log in as the policyholder) → Billing: amount due **$23.02**, "Why this amount", and a grouped "Start date corrected" entry. Every row opens to its formula and source. Pay it with test card `4242 4242 4242 4242`.
 4. If the date moved later, use **Refund credit** on the policy to send the credit back through Stripe.
 
-Settings → **Reset demo** puts everything back (the Integrations log is kept).
+Settings → **Reset demo** rebuilds Harbor Lane Insurance's three businesses (the Integrations log, and any organization you create, are kept).
+
+Brokers can create more organizations from the sidebar's organization menu and switch between them; each has its own customers, policies and billing. Policyholders have the same menu for their businesses: a new one appears in their broker's Customers list, ready to insure.
 
 ## How the money works
 
@@ -98,7 +100,8 @@ See [`docs/DECISIONS.md`](docs/DECISIONS.md). Highlights: append-only ledger wit
 2. Fixing a wrong policy start date (cancel and rewrite as one flow).
 3. Short-rate cancellation as a configurable rule; minimum earned premium.
 4. Renewals, claims, broker commissions.
-5. Per-reviewer demo workspaces instead of one shared demo.
+5. Inviting other brokers to an organization (today you're a member of the ones you create).
+6. Per-reviewer demo workspaces instead of one shared demo.
 
 ## Running locally
 

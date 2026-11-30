@@ -1,0 +1,1 @@
+ALTER TABLE "payments" ADD COLUMN "stripe_checkout_url" text;

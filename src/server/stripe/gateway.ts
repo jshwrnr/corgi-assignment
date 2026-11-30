@@ -5,7 +5,6 @@ export interface PaymentsGateway {
   createCheckoutSession(args: {
     amountCents: Cents;
     description: string;
-    customerEmail: string;
     paymentId: string;
     policyId: string;
     successUrl: string;

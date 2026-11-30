@@ -108,6 +108,7 @@ export const payments = pgTable(
     amountCents: integer("amount_cents").notNull(),
     status: paymentStatus("status").notNull().default("pending"),
     stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
+    stripeCheckoutUrl: text("stripe_checkout_url"),
     stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
     stripeRefundId: text("stripe_refund_id").unique(),
     /** For refunds (direction "out"): the incoming payment this refund returns money from. */

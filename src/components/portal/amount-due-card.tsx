@@ -3,6 +3,7 @@ import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { amountDueBreakdown } from "@/domain/breakdown";
 import { creditNote } from "@/domain/customer-copy";
+import { PayButton } from "./pay-button";
 import type { PolicyView } from "@/server/services/policy-view";
 import { cn } from "@/lib/utils";
 
@@ -25,12 +26,7 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
           {isCredit && <p className="mt-1 max-w-md text-sm text-muted-foreground">{creditNote(view.snapshot.status)}</p>}
         </div>
         {!readOnly && !compact && balance.amountDueCents > 0 && (
-          <div className="text-right">
-            <Button size="lg" disabled>
-              Pay <Money cents={balance.amountDueCents} />
-            </Button>
-            <p className="mt-1 text-xs text-muted-foreground">Online payment arrives in the next update.</p>
-          </div>
+          <PayButton policyId={view.snapshot.id} amountCents={balance.amountDueCents} />
         )}
         {compact && billingHref && (
           <Button asChild variant="outline">

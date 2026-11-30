@@ -98,7 +98,7 @@ Two dates on every entry: `effective_on` is the business date under the demo clo
 - Net change = new − old. Earlier date → more owed. Later date → credit.
 - Repeatable: correcting again reverses the previous `correction_charge`, never the original twice.
 - Validation: new date within term; differs from current; policy not cancelled.
-- Rounding note: net = round(new) − round(old), which can differ by 1¢ from round(annual × deltaDays / termDays). The explanation shows both charges explicitly so the net is self-evident.
+- Rounding note: net = round(new) − round(old), which can differ by 1¢ from round(annual × deltaDays / yearDays). The explanation shows both charges explicitly so the net is self-evident.
 
 **B. Void an endorsement added by mistake**
 - Post `void_reversal` = −(charge currently in force) for that line; mark the line voided (coverage removed from its effective date, i.e. "flat").
@@ -116,7 +116,7 @@ Two dates on every entry: `effective_on` is the business date under the demo clo
 
 ### 5.8 Cancellation (pro-rata)
 - Broker picks a cancellation date `c` with `start_date ≤ c < end_date`.
-- For every coverage line's charge currently in force, post `cancellation_credit` = −roundHalfUp(annual × unearnedDays / termDays), where `unearnedDays = end_date − max(c, line effective date)` (and 0 if the line was voided). A line that hadn't started yet by `c` gets a credit equal to its full charge.
+- For every coverage line's charge currently in force, post `cancellation_credit` = −roundHalfUp(annual × unearnedDays / yearDays), where `unearnedDays = end_date − max(c, line effective date)` (and 0 if the line was voided). A line that hadn't started yet by `c` gets a credit equal to its full charge.
 - After credits, if balance < 0, refund that amount automatically via Stripe (same splitting rule as §5.7). If balance > 0, the customer still owes the earned-but-unpaid premium, shown as amount due.
 - This equals "refund = paid − earned, if positive". Short-rate documented as the alternative.
 - After cancellation: no endorsements, corrections, or voids.

@@ -12,6 +12,7 @@ import { requireUser } from "@/server/auth/current-user";
 import { getPolicyView } from "@/server/services/policy-view";
 import { getAsOfDate } from "@/server/settings";
 import { AddEndorsementDialog } from "./add-endorsement-dialog";
+import { CancelPolicyDialog } from "./cancel-policy-dialog";
 import { CoverageRowActions } from "./coverage-row-actions";
 
 export const metadata: Metadata = { title: "Policy" };
@@ -43,6 +44,9 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           ← Policies
         </Link>
         <div className="flex flex-wrap items-center gap-3">
+          <div className="order-last ml-auto">
+            <CancelPolicyDialog snapshot={snapshot} asOf={asOf.date} />
+          </div>
           <h1 className="page-title">
             {view.customer.businessName} <span className="text-primary">{view.policyNumber}</span>
           </h1>

@@ -17,6 +17,7 @@ import { COVERAGES } from "@/domain/catalog";
 import { addDays, type CalendarDate, compareDates, formatDate, isWithin } from "@/domain/dates";
 import type { PolicySnapshot } from "@/domain/types";
 import { useSave } from "@/hooks/use-save";
+import { refundToast } from "@/lib/refund-message";
 import { cancelPolicyAction } from "@/server/actions/cancellation";
 
 export function CancelPolicyDialog({ snapshot, asOf }: { snapshot: PolicySnapshot; asOf: CalendarDate }) {
@@ -54,10 +55,9 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
     save(
       (idempotencyKey) => cancelPolicyAction({ policyId: snapshot.id, cancelOn, reason, expectedTotalCreditCents, idempotencyKey }),
       (value) => {
-        const refund = (value as { refund?: { ok: boolean; value?: { refundedCents: number } } | null }).refund;
-        toast.success(`Policy cancelled from ${formatDate(cancelOn)}.`, {
-          description: refund?.ok && refund.value ? `Refund of $${(refund.value.refundedCents / 100).toFixed(2)} sent through Stripe.` : undefined,
-        });
+        const refund = (value as { refund?: Parameters<typeof refundToast>[0] | null }).refund;
+        const note = refund ? refundToast(refund) : null;
+        (note?.kind === "warning" ? toast.warning : toast.success)(`Policy cancelled from ${formatDate(cancelOn)}.`, { description: note?.text });
         onClose();
       },
     );

@@ -12,6 +12,9 @@ export interface PaymentsGateway {
     idempotencyKey: string;
   }): Promise<{ id: string; url: string }>;
 
+  /** Closes a Checkout page so it can't be paid. Reports if it was already paid or already closed. */
+  expireCheckoutSession(sessionId: string): Promise<"expired" | "already_complete" | "already_expired">;
+
   createRefund(args: {
     paymentIntentId: string;
     amountCents: Cents;

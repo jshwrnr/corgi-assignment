@@ -26,6 +26,8 @@ export const stripeGateway: PaymentsGateway = {
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: a.amountCents, product_data: { name: a.description } } }],
         metadata: { paymentId: a.paymentId, policyId: a.policyId },
         payment_intent_data: { metadata: { paymentId: a.paymentId, policyId: a.policyId } },
+        // Short-lived so an abandoned page can't be paid much later at an outdated amount.
+        expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
         success_url: a.successUrl,
         cancel_url: a.cancelUrl,
       },
@@ -33,6 +35,18 @@ export const stripeGateway: PaymentsGateway = {
     );
     if (!session.url) throw new Error("Stripe returned a Checkout session without a URL");
     return { id: session.id, url: session.url };
+  },
+
+  async expireCheckoutSession(sessionId) {
+    try {
+      await stripe().checkout.sessions.expire(sessionId);
+      return "expired";
+    } catch (e) {
+      const session = await stripe().checkout.sessions.retrieve(sessionId);
+      if (session.status === "complete") return "already_complete";
+      if (session.status === "expired") return "already_expired";
+      throw e;
+    }
   },
 
   async createRefund(a) {

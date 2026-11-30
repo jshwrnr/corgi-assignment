@@ -114,6 +114,10 @@ export const payments = pgTable(
     /** For refunds (direction "out"): the incoming payment this refund returns money from. */
     refundsPaymentId: uuid("refunds_payment_id").references((): AnyPgColumn => payments.id),
     failureReason: text("failure_reason"),
+    /** Why it failed: declined (card; Checkout stays open) | bank_failed | expired | replaced | error. */
+    failureKind: text("failure_kind"),
+    /** Set once the Stripe Checkout page can no longer be paid (expired by Stripe or closed by us). */
+    checkoutClosedAt: timestamp("checkout_closed_at", { withTimezone: true }),
     succeededAt: timestamp("succeeded_at", { withTimezone: true }),
     createdAt: createdAt(),
   },

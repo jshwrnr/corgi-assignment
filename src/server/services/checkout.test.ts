@@ -61,3 +61,47 @@ test("guards: only the policy's owner, only when something is due", async () => 
   expect(fake.sessions).toHaveLength(0);
   expect(owner.role).toBe("owner");
 });
+
+import { ledgerEntries as le } from "@/db/schema";
+
+test("I1: if the amount due changed, the old checkout is closed and a new one opens at the new amount", async () => {
+  const { db, owner, policyId } = await setup();
+  const fake = fakeGateway();
+  const first = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  // The broker changes something: $23.02 more is due.
+  await db.insert(le).values({ policyId, type: "correction_charge", amountCents: 2302, effectiveOn: "2026-11-22", explanation: { label: "x", text: "", formula: "", inputs: {} } });
+  const second = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  expect(second.ok && first.ok && second.value.url !== first.value.url).toBe(true);
+  expect(fake.expired).toEqual([fake.sessionsCreated[0]]);
+  expect(fake.sessions.map((s) => s.amountCents)).toEqual([300000, 302302]);
+  const rows = await db.select().from(payments).where(eq(payments.policyId, policyId));
+  expect(rows.map((r) => [r.amountCents, r.status, r.failureKind]).sort()).toEqual([[300000, "failed", "replaced"], [302302, "pending", null]].sort());
+});
+
+test("I1: if the old checkout was already paid, don't open another one", async () => {
+  const { db, owner, policyId } = await setup();
+  const fake = fakeGateway({ expireResult: "already_complete" });
+  await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  await db.insert(le).values({ policyId, type: "correction_charge", amountCents: 2302, effectiveOn: "2026-11-22", explanation: { label: "x", text: "", formula: "", inputs: {} } });
+  expect(await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin)).toMatchObject({ ok: false, error: { code: "payment_confirming" } });
+  expect(fake.sessions).toHaveLength(1);
+});
+
+test("I2: after a declined card, the old checkout is closed before a new one opens (no double payment)", async () => {
+  const { db, owner, policyId } = await setup();
+  const fake = fakeGateway();
+  await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  await db.update(payments).set({ status: "failed", failureKind: "declined", failureReason: "Your card was declined." }).where(eq(payments.policyId, policyId));
+  await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  expect(fake.expired).toEqual([fake.sessionsCreated[0]]);
+  expect(fake.sessions).toHaveLength(2);
+});
+
+test("I3: a payment stuck without a checkout page (crash) is retried with the same Stripe key", async () => {
+  const { db, owner, policyId } = await setup();
+  const [stuck] = await db.insert(payments).values({ policyId, direction: "in", amountCents: 300000, status: "pending", createdAt: new Date(Date.now() - 120_000) }).returning();
+  const fake = fakeGateway();
+  const r = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  expect(r.ok).toBe(true);
+  expect(fake.sessions.map((s) => [s.paymentId, s.idempotencyKey])).toEqual([[stuck!.id, `checkout:${stuck!.id}`]]);
+});

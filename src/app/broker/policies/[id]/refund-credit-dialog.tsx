@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatUSD } from "@/domain/money";
 import { allocateRefund } from "@/domain/refunds";
 import { useSave } from "@/hooks/use-save";
+import { refundToast } from "@/lib/refund-message";
 import { refundCreditAction } from "@/server/actions/refunds";
 import type { PaymentView } from "@/server/services/policy-view";
 
@@ -29,7 +30,8 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
     save(
       (idempotencyKey) => refundCreditAction({ policyId, expectedCreditCents: creditCents, idempotencyKey }),
       (value) => {
-        toast.success(`Refund of ${formatUSD(value.refundedCents)} sent through Stripe.`);
+        const note = refundToast({ ok: true, value });
+        (note.kind === "warning" ? toast.warning : toast.success)(note.text);
         setOpen(false);
       },
     );

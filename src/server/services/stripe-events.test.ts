@@ -97,3 +97,25 @@ test("events for unknown payments are logged but change nothing", async () => {
   expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.type, "payment"))).toHaveLength(0);
   expect(await db.select().from(integrationEvents)).toHaveLength(1);
 });
+
+test("C1: an event stored but never processed (crash mid-way) is processed when Stripe retries", async () => {
+  const { db, paymentId, session } = await pendingPayment();
+  const e = evt("checkout.session.completed", session({ payment_status: "paid" }));
+  // Simulate the first delivery crashing after the event row was saved.
+  await db.insert(integrationEvents).values({ provider: "stripe", eventId: e.id, type: e.type, payload: e as never });
+  expect(await handleStripeEvent(db, e, ctx)).toEqual({ duplicate: false });
+  expect((await status(db, paymentId)).status).toBe("succeeded");
+  expect(await handleStripeEvent(db, e, ctx)).toEqual({ duplicate: true });
+  expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.type, "payment"))).toHaveLength(1);
+});
+
+test("I4: a late 'processing' can't revive a bank payment that failed or an expired checkout", async () => {
+  const a = await pendingPayment();
+  await handleStripeEvent(a.db, evt("checkout.session.async_payment_failed", a.session({ payment_status: "unpaid" })), ctx);
+  await handleStripeEvent(a.db, evt("checkout.session.completed", a.session({ payment_status: "unpaid" })), ctx);
+  expect((await status(a.db, a.paymentId)).status).toBe("failed");
+  const b = await pendingPayment();
+  await handleStripeEvent(b.db, evt("payment_intent.payment_failed", { id: "pi_x", metadata: { paymentId: b.paymentId }, last_payment_error: { message: "Your card was declined." } }), ctx);
+  await handleStripeEvent(b.db, evt("checkout.session.completed", b.session({ payment_status: "unpaid" })), ctx);
+  expect((await status(b.db, b.paymentId)).status).toBe("processing");
+});

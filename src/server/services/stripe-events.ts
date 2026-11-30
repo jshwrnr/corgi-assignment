@@ -68,16 +68,21 @@ async function markProcessing(db: AppDb, paymentId: string, paymentIntentId: str
   await db.transaction(async (tx) => {
     const p = await lockPayment(tx, paymentId);
     if (!p || p.status === "succeeded" || p.status === "processing") return;
+    // Only a declined card can come back to life (Stripe keeps that Checkout open); bank failures, expiries and replaced pages can't.
+    if (p.status === "failed" && p.failureKind !== "declined") return;
     await tx.update(payments).set({ status: "processing", failureReason: null, stripePaymentIntentId: paymentIntentId ?? p.stripePaymentIntentId }).where(eq(payments.id, p.id));
   });
 }
 
-async function fail(db: AppDb, paymentId: string, reason: string, asOf: CalendarDate, opts: { onlyIfPending?: boolean } = {}) {
+type FailureKind = "declined" | "bank_failed" | "expired";
+
+async function fail(db: AppDb, paymentId: string, kind: FailureKind, reason: string, asOf: CalendarDate, opts: { onlyIfPending?: boolean } = {}) {
   await db.transaction(async (tx) => {
     const p = await lockPayment(tx, paymentId);
     if (!p || p.status === "succeeded" || p.status === "failed") return;
+    if (kind === "expired") await tx.update(payments).set({ checkoutClosedAt: new Date() }).where(eq(payments.id, p.id));
     if (opts.onlyIfPending && p.status !== "pending") return;
-    await tx.update(payments).set({ status: "failed", failureReason: reason }).where(eq(payments.id, p.id));
+    await tx.update(payments).set({ status: "failed", failureKind: kind, failureReason: reason }).where(eq(payments.id, p.id));
     await postChange(tx, {
       policyId: p.policyId,
       actorId: null,
@@ -100,7 +105,13 @@ export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: 
     .values({ provider: "stripe", eventId: event.id, type: event.type, payload: event as unknown as Obj, policyId: uuid(meta(o).policyId), paymentId })
     .onConflictDoNothing()
     .returning({ id: integrationEvents.id });
-  if (!stored) return { duplicate: true };
+  let eventRowId = stored?.id;
+  if (!eventRowId) {
+    // Seen before. If it was never finished (a crash mid-way), process it now — the handlers are safe to repeat.
+    const [existing] = await db.select().from(integrationEvents).where(eq(integrationEvents.eventId, event.id)).limit(1);
+    if (!existing || existing.processedAt) return { duplicate: true };
+    eventRowId = existing.id;
+  }
 
   if (paymentId) {
     switch (event.type) {
@@ -112,10 +123,10 @@ export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: 
         await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "bank" }, ctx.asOf);
         break;
       case "checkout.session.async_payment_failed":
-        await fail(db, paymentId, "The bank payment didn't go through.", ctx.asOf);
+        await fail(db, paymentId, "bank_failed", "The bank payment didn't go through.", ctx.asOf);
         break;
       case "checkout.session.expired":
-        await fail(db, paymentId, "The checkout page expired before payment.", ctx.asOf, { onlyIfPending: true });
+        await fail(db, paymentId, "expired", "The checkout page expired before payment.", ctx.asOf, { onlyIfPending: true });
         break;
       case "refund.created":
       case "refund.updated":
@@ -124,12 +135,12 @@ export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: 
         break;
       case "payment_intent.payment_failed": {
         const lastError = o.last_payment_error as Obj | undefined;
-        await fail(db, paymentId, str(lastError?.message) ?? "The payment was declined.", ctx.asOf);
+        await fail(db, paymentId, "declined", str(lastError?.message) ?? "The payment was declined.", ctx.asOf);
         break;
       }
     }
   }
 
-  await db.update(integrationEvents).set({ processedAt: new Date() }).where(eq(integrationEvents.id, stored.id));
+  await db.update(integrationEvents).set({ processedAt: new Date() }).where(eq(integrationEvents.id, eventRowId));
   return { duplicate: false };
 }

@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Money } from "@/components/money";
+import { CoverageTable } from "@/components/policy/coverage-table";
+import { LedgerTable } from "@/components/policy/ledger-table";
+import { PolicyStatusBadge } from "@/components/policy/status-badge";
+import { Timeline } from "@/components/policy/timeline";
+import { db } from "@/db";
+import { daysBetween, formatDate } from "@/domain/dates";
+import { requireUser } from "@/server/auth/current-user";
+import { getPolicyView } from "@/server/services/policy-view";
+
+export const metadata: Metadata = { title: "Policy" };
+
+function Tile({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+  return (
+    <div className="rounded-2xl bg-card p-5">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="mt-1 font-heading text-2xl font-medium">{children}</div>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+export default async function PolicyPage({ params }: PageProps<"/broker/policies/[id]">) {
+  const user = await requireUser("broker");
+  const { id } = await params;
+  const view = await getPolicyView(db, user, id);
+  if (!view) notFound();
+  const { snapshot, balance } = view;
+
+  const charged = snapshot.entries.filter((e) => e.type !== "payment" && e.type !== "refund").reduce((s, e) => s + e.amountCents, 0);
+  const paid = -snapshot.entries.filter((e) => e.type === "payment" || e.type === "refund").reduce((s, e) => s + e.amountCents, 0);
+
+  return (
+    <>
+      <div className="space-y-2">
+        <Link href="/broker/policies" className="text-sm text-muted-foreground hover:text-foreground">
+          ← Policies
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="page-title">
+            {view.customer.businessName} <span className="text-primary">{view.policyNumber}</span>
+          </h1>
+          <PolicyStatusBadge status={snapshot.status} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Commercial General Liability · {formatDate(snapshot.startOn)} → {formatDate(snapshot.endOn)} ({daysBetween(snapshot.startOn, snapshot.endOn)} days)
+          {snapshot.cancelledOn && <> · Cancelled effective {formatDate(snapshot.cancelledOn)}</>}
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Tile label="Premium charged" hint="All charges and credits so far">
+          <Money cents={charged} />
+        </Tile>
+        <Tile label="Paid" hint="Payments minus refunds">
+          <Money cents={paid} />
+        </Tile>
+        {balance.creditCents > 0 ? (
+          <Tile label="Credit" hint="Paid more than owed">
+            <Money cents={balance.creditCents} className="text-success" />
+          </Tile>
+        ) : (
+          <Tile label="Amount due" hint={balance.amountDueCents > 0 ? "Waiting on the customer" : "All paid up"}>
+            <Money cents={balance.amountDueCents} className={balance.amountDueCents > 0 ? "text-primary" : undefined} />
+          </Tile>
+        )}
+      </div>
+
+      <section className="space-y-3 rounded-2xl bg-card p-6">
+        <h2 className="font-heading text-lg font-medium">Coverage</h2>
+        <CoverageTable lines={snapshot.lines} current={view.lineCurrent} />
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <section className="space-y-3 rounded-2xl bg-card p-6">
+          <h2 className="font-heading text-lg font-medium">Ledger</h2>
+          <LedgerTable entries={snapshot.entries} />
+        </section>
+        <section className="h-fit space-y-4 rounded-2xl bg-card p-6">
+          <h2 className="font-heading text-lg font-medium">History</h2>
+          <Timeline events={view.events} />
+        </section>
+      </div>
+    </>
+  );
+}

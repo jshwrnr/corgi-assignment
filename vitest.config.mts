@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     environment: "node",
+    // Service tests boot an in-memory Postgres (PGlite) per test; that's slow when files run in parallel.
+    testTimeout: 30_000,
   },
 });

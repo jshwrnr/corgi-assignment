@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { ChevronRight, UserRound } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -73,7 +73,7 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
         <span className="h-px flex-1 bg-border" />
       </div>
       <Button type="button" variant="surface" className="mt-6 w-full" onClick={() => setDemoOpen(true)}>
-        <UserRound /> Log in with a demo account
+        Choose demo account
       </Button>
 
       <Dialog open={demoOpen} onOpenChange={setDemoOpen}>

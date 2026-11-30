@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DateInput } from "@/components/date-input";
 import { Money } from "@/components/money";
@@ -15,7 +15,8 @@ import { planEffectiveDateCorrection } from "@/domain/correction";
 import { describeCorrectionForCustomer } from "@/domain/customer-copy";
 import { addDays, daysBetween, formatDate } from "@/domain/dates";
 import type { CoverageLine, PolicySnapshot } from "@/domain/types";
-import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useSave } from "@/hooks/use-save";
+import { tryFormatDate } from "@/lib/dialog-errors";
 import { cn } from "@/lib/utils";
 import { correctEffectiveDateAction } from "@/server/actions/endorsements";
 
@@ -25,9 +26,7 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
   const oldDate = currentEffectiveOn(snapshot, line.id) ?? line.effectiveOn;
   const [newDate, setNewDate] = useState(oldDate);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [key, renewKey] = useIdempotencyKey();
+  const { pending, error, save } = useSave();
 
   const plan = useMemo(() => {
     try {
@@ -41,25 +40,23 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
 
   const confirm = () => {
     if (!plan?.ok || !current || !reasonOk) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await correctEffectiveDateAction({
-        policyId: snapshot.id,
-        coverageLineId: line.id,
-        newEffectiveOn: newDate,
-        reason,
-        expectedChargeEntryId: current.id,
-        expectedNewChargeCents: plan.value.preview.newChargeCents,
-        idempotencyKey: key,
-      });
-      if (!res.ok) {
-        setError(res.error.message);
-        renewKey();
-        return;
-      }
-      toast.success(`${name} now starts ${formatDate(newDate)}.`);
-      onOpenChange(false);
-    });
+    const expected = { chargeEntryId: current.id, newChargeCents: plan.value.preview.newChargeCents };
+    save(
+      (idempotencyKey) =>
+        correctEffectiveDateAction({
+          policyId: snapshot.id,
+          coverageLineId: line.id,
+          newEffectiveOn: newDate,
+          reason,
+          expectedChargeEntryId: expected.chargeEntryId,
+          expectedNewChargeCents: expected.newChargeCents,
+          idempotencyKey,
+        }),
+      () => {
+        toast.success(`${name} now starts ${formatDate(newDate)}.`);
+        onOpenChange(false);
+      },
+    );
   };
 
   const newEntry = plan?.ok ? plan.value.entries[1] : null;
@@ -72,8 +69,6 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
         if (next) {
           setNewDate(oldDate);
           setReason("");
-          setError(null);
-          renewKey();
         }
       }}
     >
@@ -109,7 +104,7 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
           <ArrowRight className="hidden size-5 self-center text-muted-foreground sm:block" />
           <div className={cn("space-y-1 rounded-xl border p-4 text-sm", p && "border-primary/40 bg-primary/5")}>
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Corrected</p>
-            <p className="font-medium">{formatDate(newDate || oldDate)}</p>
+            <p className="font-medium">{tryFormatDate(newDate, formatDate(oldDate))}</p>
             <p className="text-muted-foreground">{p ? `${daysBetween(p.newEffectiveOn, snapshot.endOn)} days of cover` : "Pick a different date"}</p>
             <p className="font-heading text-xl">{p ? <Money cents={p.newChargeCents} /> : "—"}</p>
             {newEntry && <p className="text-xs text-muted-foreground">{newEntry.explanation.text}</p>}

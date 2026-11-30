@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Money } from "@/components/money";
 import { PreviewLine } from "@/components/policy/preview-line";
@@ -13,7 +13,7 @@ import { chargeInForce, currentEffectiveOn } from "@/domain/charge-in-force";
 import { formatDate } from "@/domain/dates";
 import type { CoverageLine, PolicySnapshot } from "@/domain/types";
 import { planVoid } from "@/domain/void";
-import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useSave } from "@/hooks/use-save";
 import { voidEndorsementAction } from "@/server/actions/endorsements";
 
 export function VoidEndorsementDialog({ snapshot, line, onOpenChange }: { snapshot: PolicySnapshot; line: CoverageLine; onOpenChange: (open: boolean) => void }) {
@@ -22,24 +22,19 @@ export function VoidEndorsementDialog({ snapshot, line, onOpenChange }: { snapsh
   const effectiveOn = currentEffectiveOn(snapshot, line.id) ?? line.effectiveOn;
   const plan = useMemo(() => planVoid(snapshot, { coverageLineId: line.id }), [snapshot, line.id]);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [key, renewKey] = useIdempotencyKey();
+  const { pending, error, save } = useSave();
   const reasonOk = reason.trim().length >= 5;
 
   const confirm = () => {
     if (!plan.ok || !current || !reasonOk) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await voidEndorsementAction({ policyId: snapshot.id, coverageLineId: line.id, reason, expectedChargeEntryId: current.id, idempotencyKey: key });
-      if (!res.ok) {
-        setError(res.error.message);
-        renewKey();
-        return;
-      }
-      toast.success(`${name} removed.`);
-      onOpenChange(false);
-    });
+    const expectedChargeEntryId = current.id;
+    save(
+      (idempotencyKey) => voidEndorsementAction({ policyId: snapshot.id, coverageLineId: line.id, reason, expectedChargeEntryId, idempotencyKey }),
+      () => {
+        toast.success(`${name} removed.`);
+        onOpenChange(false);
+      },
+    );
   };
 
   const after = plan.ok ? plan.value.preview.balanceAfterCents : 0;

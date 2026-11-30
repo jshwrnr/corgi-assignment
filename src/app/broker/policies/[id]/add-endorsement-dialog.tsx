@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DateInput } from "@/components/date-input";
 import { Money } from "@/components/money";
@@ -15,7 +15,7 @@ import { addDays, type CalendarDate, compareDates, formatDate, isWithin } from "
 import { planEndorsement } from "@/domain/endorsement";
 import { formatUSD } from "@/domain/money";
 import type { CoverageCode, PolicySnapshot } from "@/domain/types";
-import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
 import { addEndorsementAction } from "@/server/actions/endorsements";
 
@@ -29,9 +29,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<CoverageCode | null>(options[0] ?? null);
   const [effectiveOn, setEffectiveOn] = useState(defaultDate);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [key, renewKey] = useIdempotencyKey();
+  const { pending, error, save } = useSave();
 
   const plan = useMemo(() => {
     if (!code || !effectiveOn) return null;
@@ -48,24 +46,19 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
     if (next) {
       setCode(options[0] ?? null);
       setEffectiveOn(defaultDate);
-      setError(null);
-      renewKey();
     }
   };
 
   const confirm = () => {
     if (!code || !plan?.ok) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await addEndorsementAction({ policyId: snapshot.id, coverageCode: code as never, effectiveOn, expectedChargeCents: plan.value.amountCents, idempotencyKey: key });
-      if (!res.ok) {
-        setError(res.error.message);
-        if (res.error.code === "stale_preview") renewKey();
-        return;
-      }
-      toast.success(`${COVERAGES[code].name} added from ${formatDate(effectiveOn)}.`);
-      setOpen(false);
-    });
+    const expectedChargeCents = plan.value.amountCents;
+    save(
+      (idempotencyKey) => addEndorsementAction({ policyId: snapshot.id, coverageCode: code as never, effectiveOn, expectedChargeCents, idempotencyKey }),
+      () => {
+        toast.success(`${COVERAGES[code].name} added from ${formatDate(effectiveOn)}.`);
+        setOpen(false);
+      },
+    );
   };
 
   if (snapshot.status !== "active" || options.length === 0) return null;

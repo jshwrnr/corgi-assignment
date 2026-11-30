@@ -1,7 +1,7 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DateInput } from "@/components/date-input";
 import { Money } from "@/components/money";
@@ -16,7 +16,7 @@ import { planCancellation } from "@/domain/cancellation";
 import { COVERAGES } from "@/domain/catalog";
 import { addDays, type CalendarDate, compareDates, formatDate, isWithin } from "@/domain/dates";
 import type { PolicySnapshot } from "@/domain/types";
-import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useSave } from "@/hooks/use-save";
 import { cancelPolicyAction } from "@/server/actions/cancellation";
 
 export function CancelPolicyDialog({ snapshot, asOf }: { snapshot: PolicySnapshot; asOf: CalendarDate }) {
@@ -36,9 +36,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
   const defaultDate = isWithin(asOf, snapshot.startOn, snapshot.endOn) ? asOf : compareDates(asOf, snapshot.startOn) < 0 ? snapshot.startOn : addDays(snapshot.endOn, -1);
   const [cancelOn, setCancelOn] = useState(defaultDate);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [key, renewKey] = useIdempotencyKey();
+  const { pending, error, save } = useSave();
   const reasonOk = reason.trim().length >= 5;
 
   const plan = useMemo(() => {
@@ -52,17 +50,14 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
 
   const confirm = () => {
     if (!p || !reasonOk) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await cancelPolicyAction({ policyId: snapshot.id, cancelOn, reason, expectedTotalCreditCents: p.totalCreditCents, idempotencyKey: key });
-      if (!res.ok) {
-        setError(res.error.message);
-        renewKey();
-        return;
-      }
-      toast.success(`Policy cancelled from ${formatDate(cancelOn)}.`);
-      onClose();
-    });
+    const expectedTotalCreditCents = p.totalCreditCents;
+    save(
+      (idempotencyKey) => cancelPolicyAction({ policyId: snapshot.id, cancelOn, reason, expectedTotalCreditCents, idempotencyKey }),
+      () => {
+        toast.success(`Policy cancelled from ${formatDate(cancelOn)}.`);
+        onClose();
+      },
+    );
   };
 
   return (
@@ -88,6 +83,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
             <FieldLabel htmlFor="cancelOn">Cancellation date</FieldLabel>
             <DateInput id="cancelOn" value={cancelOn} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={(e) => setCancelOn(e.target.value)} />
             {plan?.ok === false && <FieldError>{plan.error.message}</FieldError>}
+            {plan === null && <FieldError>Enter a valid date.</FieldError>}
           </Field>
           <Field data-invalid={reason.length > 0 && !reasonOk}>
             <FieldLabel htmlFor="cancelReason">Reason (required)</FieldLabel>

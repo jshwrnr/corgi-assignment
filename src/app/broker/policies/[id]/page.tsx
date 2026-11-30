@@ -12,6 +12,7 @@ import { requireUser } from "@/server/auth/current-user";
 import { getPolicyView } from "@/server/services/policy-view";
 import { getAsOfDate } from "@/server/settings";
 import { AddEndorsementDialog } from "./add-endorsement-dialog";
+import { CoverageRowActions } from "./coverage-row-actions";
 
 export const metadata: Metadata = { title: "Policy" };
 
@@ -76,7 +77,7 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           <h2 className="font-heading text-lg font-medium">Coverage</h2>
           <AddEndorsementDialog snapshot={snapshot} asOf={asOf.date} />
         </div>
-        <CoverageTable lines={snapshot.lines} current={view.lineCurrent} />
+        <CoverageTable lines={snapshot.lines} current={view.lineCurrent} actions={(line) => <CoverageRowActions snapshot={snapshot} line={line} />} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

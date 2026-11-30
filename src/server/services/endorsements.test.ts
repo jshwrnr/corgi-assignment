@@ -57,3 +57,74 @@ test("a stale preview is rejected and nothing is written", async () => {
   expect(r).toMatchObject({ ok: false, error: { code: "stale_preview" } });
   expect(await db.select().from(coverageLines).where(eq(coverageLines.coverageCode, "cyber"))).toHaveLength(0);
 });
+
+import { policyEvents } from "@/db/schema";
+import { cancelPolicyForTest } from "./test-cancel";
+import { correctEffectiveDate } from "./endorsements";
+
+async function withCyber() {
+  const s = await debriefSetup();
+  const r = await addEndorsement(s.db, s.broker, add(s.policyId), ctx);
+  if (!r.ok) throw new Error(r.error.code);
+  const snap = await loadPolicySnapshot(s.db, s.policyId);
+  const chargeId = snap!.entries.find((e) => e.type === "endorsement_charge")!.id;
+  return { ...s, lineId: r.value.lineId, chargeId };
+}
+
+const fix = (policyId: string, lineId: string, expectedChargeEntryId: string, newEffectiveOn: string, expectedNewChargeCents: number, over = {}) => ({
+  policyId, coverageLineId: lineId, newEffectiveOn, reason: "Customer's contract started a week earlier", expectedChargeEntryId, expectedNewChargeCents, idempotencyKey: crypto.randomUUID(), ...over,
+});
+const later = { asOf: "2026-11-22" };
+
+test("debrief: correct to Oct 25 → reversal + new charge, line updated, event recorded", async () => {
+  const { db, broker, policyId, lineId, chargeId } = await withCyber();
+  const r = await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-10-25", 112110), later);
+  if (!r.ok) throw new Error(r.error.code);
+  expect(r.value).toMatchObject({ oldChargeCents: 109808, newChargeCents: 112110, netCents: 2302 });
+  const snap = await loadPolicySnapshot(db, policyId);
+  expect(snap!.entries.slice(-2).map((e) => [e.type, e.amountCents, e.effectiveOn])).toEqual([
+    ["correction_reversal", -109808, "2026-11-22"], ["correction_charge", 112110, "2026-11-22"],
+  ]);
+  expect(snap!.lines.find((l) => l.id === lineId)!.effectiveOn).toBe("2026-10-25");
+  const [ev] = await db.select().from(policyEvents).where(eq(policyEvents.type, "endorsement_corrected"));
+  expect(ev).toMatchObject({
+    reason: "Customer's contract started a week earlier",
+    before: { coverageCode: "cyber", effectiveOn: "2026-11-01", chargeCents: 109808 },
+    after: { coverageCode: "cyber", effectiveOn: "2026-10-25", chargeCents: 112110, netCents: 2302 },
+  });
+  expect(computeBalance(snap!.entries).balanceCents).toBe(180000 + 112110);
+});
+
+test("correcting twice reverses the latest charge; the old preview is stale", async () => {
+  const { db, broker, policyId, lineId, chargeId } = await withCyber();
+  await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-10-25", 112110), later);
+  const stale = await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-11-08", 107507), later);
+  expect(stale).toMatchObject({ ok: false, error: { code: "stale_preview" } });
+
+  const snap = await loadPolicySnapshot(db, policyId);
+  const current = snap!.entries.find((e) => e.type === "correction_charge")!.id;
+  const r = await correctEffectiveDate(db, broker, fix(policyId, lineId, current, "2026-11-08", 107507), later);
+  if (!r.ok) throw new Error(r.error.code);
+  expect(r.value).toMatchObject({ oldChargeCents: 112110, newChargeCents: 107507 });
+  const after = await loadPolicySnapshot(db, policyId);
+  expect(computeBalance(after!.entries).balanceCents).toBe(180000 + 107507);
+  expect(after!.entries.filter((e) => e.reversesEntryId === chargeId)).toHaveLength(1);
+});
+
+test("a stale new-charge amount is rejected and nothing is written", async () => {
+  const { db, broker, policyId, lineId, chargeId } = await withCyber();
+  expect(await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-10-25", 999), later)).toMatchObject({ ok: false, error: { code: "stale_preview" } });
+  expect((await loadPolicySnapshot(db, policyId))!.entries).toHaveLength(2);
+});
+
+test("correction guards", async () => {
+  const { db, broker, customerId, policyId, lineId, chargeId } = await withCyber();
+  expect(await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-10-25", 112110, { reason: "no" }), later)).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(await correctEffectiveDate(db, ownerOf(broker, customerId), fix(policyId, lineId, chargeId, "2026-10-25", 112110), later)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  const snap = await loadPolicySnapshot(db, policyId);
+  const gl = snap!.lines.find((l) => l.coverageCode === "gl")!;
+  const glCharge = snap!.entries.find((e) => e.coverageLineId === gl.id)!.id;
+  expect(await correctEffectiveDate(db, broker, fix(policyId, gl.id, glCharge, "2026-10-15", 0), later)).toMatchObject({ ok: false, error: { code: "cannot_correct_base" } });
+  await cancelPolicyForTest(db, policyId);
+  expect(await correctEffectiveDate(db, broker, fix(policyId, lineId, chargeId, "2026-10-25", 112110), later)).toMatchObject({ ok: false, error: { code: "policy_cancelled" } });
+});

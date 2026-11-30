@@ -8,7 +8,10 @@ export type PolicyEventType =
   | "endorsement_added"
   | "endorsement_corrected"
   | "endorsement_voided"
-  | "policy_cancelled";
+  | "policy_cancelled"
+  | "payment_succeeded"
+  | "payment_failed"
+  | "refund_succeeded";
 
 /** Writes one policy event and its ledger entries (in draft order). Call inside a transaction. */
 export async function postChange(
@@ -18,7 +21,7 @@ export async function postChange(
     actorId: string;
     asOf: CalendarDate;
     event: { type: PolicyEventType; reason?: string; before?: unknown; after?: unknown };
-    drafts: LedgerEntryDraft[];
+    drafts: (LedgerEntryDraft & { paymentId?: string })[];
   },
 ): Promise<{ eventId: string; entryIds: string[] }> {
   const [event] = await tx
@@ -46,6 +49,7 @@ export async function postChange(
         amountCents: d.amountCents,
         coverageLineId: d.coverageLineId,
         reversesEntryId: d.reversesEntryId,
+        paymentId: d.paymentId ?? null,
         policyEventId: event.id,
         effectiveOn: args.asOf,
         createdBy: args.actorId,

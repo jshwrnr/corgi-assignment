@@ -107,6 +107,7 @@ export const payments = pgTable(
     direction: paymentDirection("direction").notNull(),
     amountCents: integer("amount_cents").notNull(),
     status: paymentStatus("status").notNull().default("pending"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
     stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
     stripeRefundId: text("stripe_refund_id").unique(),
     /** For refunds (direction "out"): the incoming payment this refund returns money from. */
@@ -142,6 +143,8 @@ export const ledgerEntries = pgTable(
     index("ledger_entries_policy_idx").on(t.policyId),
     // A charge can be reversed at most once (spec §5.6: never reverse the original twice).
     uniqueIndex("ledger_entries_reversed_once").on(t.reversesEntryId).where(sql`${t.reversesEntryId} is not null`),
+    // A payment or refund is booked into the ledger at most once, however many webhooks arrive.
+    uniqueIndex("ledger_entries_one_per_payment").on(t.paymentId).where(sql`${t.paymentId} is not null`),
   ],
 );
 

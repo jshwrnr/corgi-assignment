@@ -97,7 +97,8 @@ function OrganizationLogo({ name, small = false }: { name: string; small?: boole
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground",
+        // `!`: a highlighted menu item recolours all its descendants' text (the kit's dropdown item), which would hide the initials.
+        "flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground!",
         small ? "size-6 text-[0.625rem]" : "size-8 text-xs",
       )}
     >

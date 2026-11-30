@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Eye } from "lucide-react";
+import { ArrowLeft, Eye } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Money } from "@/components/money";
@@ -44,13 +44,15 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
   return (
     <>
       <div className="space-y-2">
-        <Link href="/broker/policies" className="text-sm text-muted-foreground hover:text-foreground">
-          ← Policies
-        </Link>
+        <Button asChild variant="ghost" size="sm" className="-ml-1.5 text-muted-foreground">
+          <Link href="/broker/policies">
+            <ArrowLeft data-icon="inline-start" /> Policies
+          </Link>
+        </Button>
         <div className="flex flex-wrap items-center gap-3">
           <div className="order-last ml-auto flex flex-wrap gap-2">
             <RefundCreditDialog policyId={snapshot.id} creditCents={balance.creditCents} payments={view.payments} />
-            <Button asChild variant="outline">
+            <Button asChild variant="surface">
               <Link href={`/broker/customers/${view.customer.id}/view/billing?policy=${snapshot.id}`}>
                 <Eye /> View as customer
               </Link>
@@ -58,7 +60,7 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
             <CancelPolicyDialog snapshot={snapshot} asOf={asOf.date} />
           </div>
           <h1 className="page-title">
-            {view.customer.businessName} <span className="text-primary">{view.policyNumber}</span>
+            {view.customer.businessName} {view.policyNumber}
           </h1>
           <PolicyStatusBadge status={snapshot.status} />
         </div>

@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DateInput } from "@/components/date-input";
+import { DatePicker } from "@/components/date-picker";
 import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -83,7 +83,7 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
         <div className="space-y-4">
           <Field data-invalid={plan?.ok === false && plan.error.code !== "same_date"}>
             <FieldLabel htmlFor="newDate">Correct effective date</FieldLabel>
-            <DateInput id="newDate" value={newDate} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={(e) => setNewDate(e.target.value)} />
+            <DatePicker id="newDate" value={newDate} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={setNewDate} />
             {plan?.ok === false && plan.error.code !== "same_date" && <FieldError>{plan.error.message}</FieldError>}
           </Field>
           <Field data-invalid={reason.length > 0 && !reasonOk}>

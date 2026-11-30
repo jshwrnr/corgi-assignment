@@ -38,7 +38,7 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={refundPending}>
+      <Button variant="surface" onClick={() => setOpen(true)} disabled={refundPending}>
         <RotateCcw /> {refundPending ? "Refund on its way" : `Refund ${formatUSD(creditCents)} credit`}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

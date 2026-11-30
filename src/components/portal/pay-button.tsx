@@ -33,7 +33,7 @@ export function PayButton({ policyId, amountCents }: { policyId: string; amountC
 
   return (
     <div className="text-right">
-      <Button size="lg" onClick={pay} disabled={pending}>
+      <Button onClick={pay} disabled={pending}>
         {pending ? "Opening secure checkout…" : (
           <>
             Pay <Money cents={amountCents} />

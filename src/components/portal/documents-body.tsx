@@ -9,7 +9,7 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short",
 export function DocumentsBody({ emails }: { emails: SentEmail[] }) {
   return (
     <>
-      <PageTitle lead="Your" highlight="Documents." description="Policy summaries, receipts and notices we've emailed you." />
+      <PageTitle title="Documents" description="Policy summaries, receipts and notices we've emailed you." />
       {emails.length === 0 ? (
         <EmptyState icon={FileText} title="No documents yet." description="Your policy documents and receipts will appear here once your broker issues a policy." />
       ) : (

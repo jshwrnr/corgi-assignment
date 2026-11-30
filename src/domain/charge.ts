@@ -45,3 +45,9 @@ export function computeLineCharge(input: LineChargeInput): LineCharge {
     },
   };
 }
+
+/** Just the calculation, for places where the coverage name and amount are already shown: "$1,200/yr × 334 of 365 days". */
+export function chargeBreakdown(explanation: Pick<Explanation, "inputs">): string {
+  const { annualPremiumCents, coveredDays, yearDays } = explanation.inputs;
+  return `${formatUSD(Number(annualPremiumCents), { trimZeroCents: true })}/yr × ${coveredDays} of ${yearDays} days`;
+}

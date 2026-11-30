@@ -42,15 +42,19 @@ export function describeEvent(e: PolicyEventView): { icon: typeof ShieldCheck; t
 
 export function Timeline({ events }: { events: PolicyEventView[] }) {
   return (
-    <ol className="space-y-4">
-      {events.map((e) => {
+    <ol>
+      {events.map((e, i) => {
         const d = describeEvent(e);
+        const isLast = i === events.length - 1;
         return (
           <li key={e.id} className="flex gap-3">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
-              <d.icon className="size-4" />
+            <div className="flex shrink-0 flex-col items-center">
+              <div className="flex size-8 items-center justify-center rounded-full bg-muted">
+                <d.icon className="size-4" />
+              </div>
+              {!isLast && <div aria-hidden className="my-1.5 w-px flex-1 bg-border" />}
             </div>
-            <div className="min-w-0 space-y-0.5 text-sm">
+            <div className={`min-w-0 space-y-0.5 text-sm ${isLast ? "" : "pb-5"}`}>
               <p className="font-medium">{d.title}</p>
               {d.detail && <p className="text-muted-foreground">{d.detail}</p>}
               {e.reason && <p className="text-muted-foreground">“{e.reason}”</p>}

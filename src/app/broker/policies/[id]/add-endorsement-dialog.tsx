@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DateInput } from "@/components/date-input";
+import { DatePicker } from "@/components/date-picker";
 import { Money } from "@/components/money";
 import { PreviewLine } from "@/components/policy/preview-line";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
 
   return (
     <>
-      <Button variant="outline" onClick={() => onOpenChange(true)}>
+      <Button variant="surface" onClick={() => onOpenChange(true)}>
         <Plus /> Add coverage
       </Button>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -89,7 +89,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
           </div>
           <Field>
             <FieldLabel htmlFor="effectiveOn">Effective date</FieldLabel>
-            <DateInput id="effectiveOn" value={effectiveOn} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={(e) => setEffectiveOn(e.target.value)} />
+            <DatePicker id="effectiveOn" value={effectiveOn} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={setEffectiveOn} />
             <FieldDescription>
               Policy runs {formatDate(snapshot.startOn)} → {formatDate(snapshot.endOn)}.
             </FieldDescription>

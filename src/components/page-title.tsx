@@ -1,13 +1,10 @@
 import type { ReactNode } from "react";
 
-/** "Your <orange>Coverage.</orange>" — Corgi-style page heading. */
-export function PageTitle({ lead, highlight, description }: { lead?: string; highlight: string; description?: ReactNode }) {
+/** Page heading: a plain title with an optional muted description. */
+export function PageTitle({ title, description }: { title: string; description?: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <h1 className="page-title">
-        {lead && <>{lead} </>}
-        <span className="text-primary">{highlight}</span>
-      </h1>
+      <h1 className="page-title">{title}</h1>
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
     </div>
   );

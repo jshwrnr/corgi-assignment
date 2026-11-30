@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
@@ -19,17 +19,19 @@ export default async function PoliciesPage() {
 
   return (
     <>
-      <PageTitle lead="Your" highlight="Policies." description="Every policy you've issued, with what's owed on each." />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageTitle title="Policies" description="Every policy you've issued, with what's owed on each." />
+        <Button asChild>
+          <Link href="/broker/policies/new">
+            <Plus /> New policy
+          </Link>
+        </Button>
+      </div>
       {rows.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
           title="No policies yet."
           description="Issue a policy for a customer and it'll show up here, with its coverage, charges and history."
-          action={
-            <Button asChild>
-              <Link href="/broker/policies/new">Issue a policy</Link>
-            </Button>
-          }
         />
       ) : (
         <div className="rounded-2xl bg-card p-2">

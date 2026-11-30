@@ -19,7 +19,7 @@ export default async function CustomersPage() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageTitle lead="Your" highlight="Customers." description="The businesses you insure." />
+        <PageTitle title="Customers" description="The businesses you insure." />
         <AddCustomerDialog />
       </div>
       {rows.length === 0 ? (
@@ -52,7 +52,7 @@ export default async function CustomersPage() {
                     <Button asChild variant="ghost" size="sm">
                       <Link href={`/broker/customers/${c.id}/view/coverage`}>View as customer</Link>
                     </Button>
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="surface" size="sm">
                       <Link href={`/broker/policies/new?customerId=${c.id}`}>Issue policy</Link>
                     </Button>
                   </TableCell>

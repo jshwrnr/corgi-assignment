@@ -55,7 +55,7 @@ export function LoginForm({ accounts }: { accounts: { label: string; email: stri
               {serverError}
             </p>
           )}
-          <Button type="submit" size="lg" disabled={pending} className="w-full">
+          <Button type="submit" disabled={pending} className="w-full">
             {pending ? "Logging in…" : "Log in"}
           </Button>
         </FieldGroup>
@@ -72,7 +72,7 @@ export function LoginForm({ accounts }: { accounts: { label: string; email: stri
                   {a.email} · <span className="font-mono text-xs">{a.password}</span>
                 </p>
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => fill(a)}>
+              <Button type="button" variant="surface" size="sm" onClick={() => fill(a)}>
                 Use
               </Button>
             </li>

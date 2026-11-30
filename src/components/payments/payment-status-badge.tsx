@@ -1,4 +1,6 @@
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { PaymentView } from "@/server/services/policy-view";
 
 const STYLES: Record<PaymentView["status"], { label: string; className: string }> = {
@@ -8,8 +10,23 @@ const STYLES: Record<PaymentView["status"], { label: string; className: string }
   failed: { label: "Failed", className: "bg-destructive/10 text-destructive" },
 };
 
-export function PaymentStatusBadge({ status, direction }: { status: PaymentView["status"]; direction: PaymentView["direction"] }) {
+/** Status of a payment or refund. A failed one explains itself in a tooltip (hover or focus the badge). */
+export function PaymentStatusBadge({ status, direction, failureReason }: { status: PaymentView["status"]; direction: PaymentView["direction"]; failureReason?: string | null }) {
   const s = STYLES[status];
   const label = direction === "out" && status === "succeeded" ? "Refunded" : s.label;
-  return <Badge className={s.className}>{label}</Badge>;
+  if (status !== "failed") return <Badge className={s.className}>{label}</Badge>;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" aria-label={`${label}: see why`} className="cursor-help rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <Badge className={cn(s.className, "transition-colors hover:bg-destructive/20")}>{label}</Badge>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        <p className="font-medium">{direction === "in" ? "No payment taken" : "No refund sent"}</p>
+        {failureReason && <p>{failureReason}</p>}
+      </TooltipContent>
+    </Tooltip>
+  );
 }

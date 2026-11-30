@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { requireUser } from "../auth/current-user";
-import { addEndorsement, correctEffectiveDate } from "../services/endorsements";
+import { addEndorsement, correctEffectiveDate, voidEndorsement } from "../services/endorsements";
 import { getAsOfDate } from "../settings";
 
 async function brokerCtx() {
@@ -27,6 +27,13 @@ export async function addEndorsementAction(input: Parameters<typeof addEndorseme
 export async function correctEffectiveDateAction(input: Parameters<typeof correctEffectiveDate>[2]) {
   const { user, ctx } = await brokerCtx();
   const result = await correctEffectiveDate(db, user, input, ctx);
+  if (result.ok) refresh(input.policyId);
+  return result;
+}
+
+export async function voidEndorsementAction(input: Parameters<typeof voidEndorsement>[2]) {
+  const { user, ctx } = await brokerCtx();
+  const result = await voidEndorsement(db, user, input, ctx);
   if (result.ok) refresh(input.policyId);
   return result;
 }

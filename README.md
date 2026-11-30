@@ -45,8 +45,10 @@ _To be filled in as the UI lands._
 | --- | --- |
 | Neon Postgres | Live |
 | Stripe (test mode): Checkout payments (card + US bank account), signed webhooks, refunds | **Live** (sandbox) |
-| Resend: emails | _Milestone 5_ |
+| Resend: customer emails (policy issued, coverage added/corrected/removed, payment received, refund sent, cancelled) | **Live** (Resend test sender; all mail goes to one demo inbox because customers are fictional — each email names its intended recipient) |
 | Demo clock, seeded users and pricing | Simulated |
+
+Evidence: the broker's **Integrations** page lists every Stripe webhook and Resend send (with ids and payloads); the customer's **Documents** page shows each email.
 
 ## Decisions and trade-offs
 

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { db } from "@/db";
 import { requireUser } from "../auth/current-user";
 import { startCheckout } from "../services/checkout";
+import { withSeedSupport } from "../stripe/seed-gateway";
 import { stripeGateway } from "../stripe/stripe-gateway";
 
 async function requestOrigin() {
@@ -15,5 +16,5 @@ async function requestOrigin() {
 
 export async function startCheckoutAction(input: Parameters<typeof startCheckout>[3]) {
   const user = await requireUser("owner");
-  return startCheckout(db, stripeGateway, user, input, { origin: await requestOrigin() });
+  return startCheckout(db, withSeedSupport(stripeGateway), user, input, { origin: await requestOrigin() });
 }

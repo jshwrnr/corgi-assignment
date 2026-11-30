@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { requireUser } from "../auth/current-user";
 import { cancelPolicy } from "../services/cancellation";
 import { refundCredit } from "../services/refunds";
+import { withSeedSupport } from "../stripe/seed-gateway";
 import { stripeGateway } from "../stripe/stripe-gateway";
 import { getAsOfDate } from "../settings";
 
@@ -17,7 +18,7 @@ export async function cancelPolicyAction(input: Parameters<typeof cancelPolicy>[
   // Spec §5.8: whatever was paid beyond the earned premium goes back through Stripe straight away.
   let refund: Awaited<ReturnType<typeof refundCredit>> | null = null;
   if (result.ok && result.value.refundDueCents > 0) {
-    refund = await refundCredit(db, stripeGateway, user, { policyId: input.policyId, expectedCreditCents: result.value.refundDueCents, idempotencyKey: crypto.randomUUID() }, { asOf: date });
+    refund = await refundCredit(db, withSeedSupport(stripeGateway), user, { policyId: input.policyId, expectedCreditCents: result.value.refundDueCents, idempotencyKey: crypto.randomUUID() }, { asOf: date });
   }
   if (result.ok) {
     const preview = result.value;

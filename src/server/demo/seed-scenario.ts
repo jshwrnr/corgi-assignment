@@ -1,4 +1,4 @@
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import {
   coverageLines,
   customers,
@@ -23,25 +23,12 @@ import { addEndorsement } from "../services/endorsements";
 import { issuePolicy } from "../services/policies";
 import { refundCredit } from "../services/refunds";
 import { handleStripeEvent } from "../services/stripe-events";
-import type { PaymentsGateway } from "../stripe/gateway";
+import { seedGateway } from "../stripe/seed-gateway";
 
 /**
  * Seeded payments go through the same webhook handler as real ones, but no Stripe call is made:
  * every id is marked `seed` so it can't be mistaken for live Stripe evidence.
  */
-const seedGateway: PaymentsGateway = {
-  async createCheckoutSession() {
-    const id = `cs_seed_${crypto.randomUUID()}`;
-    return { id, url: `/portal/billing?seeded=${id}` };
-  },
-  async expireCheckoutSession() {
-    return "expired";
-  },
-  async createRefund() {
-    return { id: `re_seed_${crypto.randomUUID()}`, status: "succeeded" };
-  },
-};
-
 const key = () => crypto.randomUUID();
 
 function must<T>(r: Result<T>, what: string): T {
@@ -68,6 +55,9 @@ async function seededCheckoutEvent(db: AppDb, owner: SessionUser, policyId: stri
       ? { id: `evt_seed_${key()}`, type: "checkout.session.completed", data: { object: { id: p.stripeCheckoutSessionId, payment_status: "paid", payment_intent: pi, metadata } } }
       : { id: `evt_seed_${key()}`, type: "payment_intent.payment_failed", data: { object: { id: pi, metadata, last_payment_error: { message: "Your card was declined." } } } };
   await handleStripeEvent(db, event, { asOf });
+  // Payment rows carry the seeded date (not the moment Reset ran), so the payments list matches the statement.
+  const when = new Date(`${asOf}T15:00:00Z`);
+  await db.update(payments).set({ createdAt: when, ...(outcome === "paid" ? { succeededAt: when } : {}) }).where(eq(payments.id, p.id));
 }
 
 /** The three demo businesses (spec §8.1), built through the real services. */
@@ -107,7 +97,9 @@ export async function seedDemo(db: AppDb, broker: SessionUser): Promise<void> {
 /** Broker-only: wipe all policy data (keeping the integration log) and seed the demo again. */
 export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{ seeded: true }>> {
   if (actor.role !== "broker") return err("forbidden", "Only brokers can reset the demo.");
+  // One transaction: either the whole demo is rebuilt or nothing changes. The advisory lock stops two resets interleaving.
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(74210)`);
     await tx.delete(ledgerEntries);
     await tx.delete(idempotencyKeys);
     await tx.delete(payments);
@@ -117,9 +109,9 @@ export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{
     await tx.delete(users).where(eq(users.role, "owner"));
     await tx.delete(customers);
     // Seeded (fake) Stripe events are noise; real Stripe and Resend events stay as evidence.
-    await tx.delete(integrationEvents).where(like(integrationEvents.eventId, "evt_seed_%"));
+    await tx.delete(integrationEvents).where(like(integrationEvents.eventId, "evt\\_seed\\_%"));
     await tx.update(settings).set({ asOfOn: null });
+    await seedDemo(tx as unknown as AppDb, actor);
   });
-  await seedDemo(db, actor);
   return ok({ seeded: true });
 }

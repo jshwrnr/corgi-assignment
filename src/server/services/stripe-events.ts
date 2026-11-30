@@ -55,7 +55,9 @@ async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId:
           paymentId: p.id,
           explanation: {
             label: details.method === "card" ? "Payment — card" : "Payment — bank transfer",
-            text: `You paid ${formatUSD(p.amountCents)} ${how} through Stripe.`,
+            text: details.paymentIntentId?.includes("_seed_")
+              ? `You paid ${formatUSD(p.amountCents)} ${how} (seeded demo payment — no money moved).`
+              : `You paid ${formatUSD(p.amountCents)} ${how} through Stripe.`,
             formula: "−(amount paid)",
             inputs: { amountCents: p.amountCents, method: details.method, stripePaymentIntentId: details.paymentIntentId ?? "", stripeCheckoutSessionId: p.stripeCheckoutSessionId ?? "" },
           },

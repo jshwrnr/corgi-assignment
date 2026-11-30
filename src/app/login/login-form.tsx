@@ -82,13 +82,13 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
             <DialogTitle>Choose a demo account</DialogTitle>
             <DialogDescription>We&apos;ll fill in the email and password for you. All customers are fictional.</DialogDescription>
           </DialogHeader>
-          <ul className="-mx-2 space-y-1">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {accounts.map((a) => (
               <li key={a.email}>
                 <button
                   type="button"
                   onClick={() => fill(a)}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{a.role}</p>

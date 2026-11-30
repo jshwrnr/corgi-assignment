@@ -38,7 +38,11 @@ function Row({ row, events }: { row: StatementRow; events: Map<string, PolicyEve
             {event.actorName && ` by ${event.actorName}`}
           </p>
         )}
-        {entry.paymentId && <p className="text-xs text-muted-foreground">Payment reference: {entry.paymentId}</p>}
+        {entry.paymentId && (
+          <p className="text-xs text-muted-foreground">
+            Stripe reference: <span className="font-mono">{String(entry.explanation.inputs.stripeRefundId || entry.explanation.inputs.stripePaymentIntentId || entry.paymentId)}</span>
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">Ledger entry {entry.id.slice(0, 8)}</p>
       </div>
     </details>

@@ -14,6 +14,7 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
   const isCredit = balance.creditCents > 0;
   const amount = isCredit ? balance.creditCents : balance.amountDueCents;
   const title = isCredit ? "Your credit" : balance.amountDueCents > 0 ? "Amount due" : "You're all paid up";
+  const processing = view.payments.find((p) => p.direction === "in" && p.status === "processing");
 
   return (
     <section className="space-y-4 rounded-2xl bg-card p-6">
@@ -25,7 +26,12 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
           </p>
           {isCredit && <p className="mt-1 max-w-md text-sm text-muted-foreground">{creditNote(view.snapshot.status)}</p>}
         </div>
-        {!readOnly && !compact && balance.amountDueCents > 0 && (
+        {processing && (
+          <p className="max-w-xs text-right text-sm text-warning">
+            Bank payment of <Money cents={processing.amountCents} /> is processing. Bank transfers can take a few days; this updates when Stripe confirms it.
+          </p>
+        )}
+        {!readOnly && !compact && !processing && balance.amountDueCents > 0 && (
           <PayButton policyId={view.snapshot.id} amountCents={balance.amountDueCents} />
         )}
         {compact && billingHref && (

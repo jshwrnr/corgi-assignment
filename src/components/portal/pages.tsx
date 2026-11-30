@@ -2,6 +2,8 @@ import { ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageTitle } from "@/components/page-title";
 import type { CustomerPortal } from "@/server/services/portal";
+import { CheckoutReturn } from "@/components/payments/checkout-return";
+import { PaymentsList } from "@/components/payments/payments-list";
 import { AmountDueCard } from "./amount-due-card";
 import { CoverageOverview } from "./coverage-overview";
 import { EndorsementFeed } from "./endorsement-feed";
@@ -54,9 +56,11 @@ export function BillingBody({ portal, policyParam, basePath, readOnly }: Props) 
         <NoPolicy />
       ) : (
         <>
+          {!readOnly && <CheckoutReturn waiting={view.payments.some((p) => p.status === "pending" || p.status === "processing")} />}
           <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/billing`} />
           <AmountDueCard view={view} readOnly={readOnly} />
           <Statement view={view} />
+          <PaymentsList payments={view.payments} />
         </>
       )}
     </>

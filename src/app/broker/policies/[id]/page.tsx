@@ -7,6 +7,7 @@ import { CoverageTable } from "@/components/policy/coverage-table";
 import { LedgerTable } from "@/components/policy/ledger-table";
 import { PolicyStatusBadge } from "@/components/policy/status-badge";
 import { Button } from "@/components/ui/button";
+import { PaymentsList } from "@/components/payments/payments-list";
 import { Timeline } from "@/components/policy/timeline";
 import { db } from "@/db";
 import { daysBetween, formatDate } from "@/domain/dates";
@@ -101,6 +102,7 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           <Timeline events={view.events} />
         </section>
       </div>
+      <PaymentsList payments={view.payments} />
     </>
   );
 }

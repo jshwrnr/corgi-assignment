@@ -1,4 +1,4 @@
-import { Ban, CalendarCog, FilePlus2, ShieldCheck, Trash2 } from "lucide-react";
+import { Ban, CalendarCog, CircleX, CreditCard, FilePlus2, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { COVERAGES } from "@/domain/catalog";
 import { formatDate } from "@/domain/dates";
 import { formatUSD } from "@/domain/money";
@@ -29,6 +29,12 @@ export function describeEvent(e: PolicyEventView): { icon: typeof ShieldCheck; t
       return { icon: Trash2, title: `${name(before.coverageCode)} removed`, detail: `Reversed ${usd(before.chargeCents)}` };
     case "policy_cancelled":
       return { icon: Ban, title: "Policy cancelled", detail: `Effective ${date(after.cancelOn)} · ${usd(after.totalCreditCents)} unearned premium returned` };
+    case "payment_succeeded":
+      return { icon: CreditCard, title: "Payment received", detail: `${usd(after.amountCents)} ${after.method === "bank" ? "by bank transfer" : "by card"} via Stripe` };
+    case "payment_failed":
+      return { icon: CircleX, title: "Payment failed", detail: usd(after.amountCents) };
+    case "refund_succeeded":
+      return { icon: RotateCcw, title: "Refund sent", detail: `${usd(after.amountCents)} via Stripe` };
     default:
       return { icon: ShieldCheck, title: e.type };
   }

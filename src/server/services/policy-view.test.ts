@@ -35,3 +35,15 @@ test("unknown or malformed ids return null", async () => {
   expect(await getPolicyView(db, broker, crypto.randomUUID())).toBeNull();
   expect(await getPolicyView(db, broker, "not-a-uuid")).toBeNull();
 });
+
+import { payments } from "@/db/schema";
+
+test("payments on the policy are listed newest first with their status", async () => {
+  const { db, broker, policyId } = await setup();
+  await db.insert(payments).values([
+    { policyId, direction: "in", amountCents: 300000, status: "failed", failureReason: "Your card was declined.", createdAt: new Date("2026-10-02T10:00:00Z") },
+    { policyId, direction: "in", amountCents: 300000, status: "processing", createdAt: new Date("2026-10-03T10:00:00Z") },
+  ]);
+  const v = await getPolicyView(db, broker, policyId);
+  expect(v!.payments.map((p) => [p.status, p.failureReason])).toEqual([["processing", null], ["failed", "Your card was declined."]]);
+});

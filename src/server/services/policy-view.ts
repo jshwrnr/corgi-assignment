@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { customers, policies, policyEvents, users } from "@/db/schema";
+import { customers, payments, policies, policyEvents, users } from "@/db/schema";
 import { type Balance, computeBalance } from "@/domain/balance";
 import { chargeInForce, currentEffectiveOn } from "@/domain/charge-in-force";
 import type { CalendarDate } from "@/domain/dates";
@@ -21,11 +21,24 @@ export interface PolicyEventView {
   actorName: string | null;
 }
 
+export interface PaymentView {
+  id: string;
+  direction: "in" | "out";
+  amountCents: Cents;
+  status: "pending" | "processing" | "succeeded" | "failed";
+  failureReason: string | null;
+  createdAt: string;
+  succeededAt: string | null;
+  stripePaymentIntentId: string | null;
+  stripeRefundId: string | null;
+}
+
 export interface PolicyView {
   snapshot: PolicySnapshot;
   policyNumber: string;
   customer: { id: string; businessName: string; contactName: string; email: string };
   events: PolicyEventView[];
+  payments: PaymentView[];
   balance: Balance;
   lineCurrent: Record<string, { effectiveOn: CalendarDate; chargeCents: Cents; chargeEntryId: string } | null>;
 }
@@ -42,7 +55,7 @@ export async function getPolicyView(db: DbOrTx, viewer: SessionUser, policyId: s
   if (!head) return null;
   if (viewer.role === "owner" && viewer.customerId !== head.customer.id) return null;
 
-  const [snapshot, events] = await Promise.all([
+  const [snapshot, events, paymentRows] = await Promise.all([
     loadPolicySnapshot(db, policyId),
     db
       .select({
@@ -59,6 +72,7 @@ export async function getPolicyView(db: DbOrTx, viewer: SessionUser, policyId: s
       .leftJoin(users, eq(users.id, policyEvents.actorUserId))
       .where(eq(policyEvents.policyId, policyId))
       .orderBy(desc(policyEvents.createdAt)),
+    db.select().from(payments).where(eq(payments.policyId, policyId)).orderBy(desc(payments.createdAt)),
   ]);
   if (!snapshot) return null;
 
@@ -74,6 +88,17 @@ export async function getPolicyView(db: DbOrTx, viewer: SessionUser, policyId: s
     policyNumber: head.policyNumber,
     customer: head.customer,
     events: events.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
+    payments: paymentRows.map((p) => ({
+      id: p.id,
+      direction: p.direction,
+      amountCents: p.amountCents,
+      status: p.status,
+      failureReason: p.failureReason,
+      createdAt: p.createdAt.toISOString(),
+      succeededAt: p.succeededAt?.toISOString() ?? null,
+      stripePaymentIntentId: p.stripePaymentIntentId,
+      stripeRefundId: p.stripeRefundId,
+    })),
     balance: computeBalance(snapshot.entries),
     lineCurrent,
   };

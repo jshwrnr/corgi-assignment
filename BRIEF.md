@@ -4,6 +4,7 @@
 **Chosen track:** Track 1 · Policy administration
 **Started:** Mon 30 Nov 2026, 08:44 (Asia/Jerusalem)
 **Due:** Wed 2 Dec 2026, 08:44 (Asia/Jerusalem)
+**Original brief (Notion):** https://north-recess-98f.notion.site/Corgi-Work-Trial-3c51308204478140b55acdd708f06af1
 
 ---
 

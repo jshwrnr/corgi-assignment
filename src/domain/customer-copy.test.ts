@@ -41,3 +41,25 @@ test("earlier date when the customer has a credit → the credit covers part of 
     "We corrected the start date of your Cyber add-on from Nov 8, 2026 to Oct 25, 2026. Because it started 14 days earlier, it costs $46.03 more. Your $23.01 credit covers part of that, so $23.02 is due.",
   );
 });
+
+import { describeEventForCustomer } from "./customer-copy";
+
+test("event sentences for the customer", () => {
+  expect(describeEventForCustomer({ type: "endorsement_added", before: null, after: { coverageCode: "cyber", effectiveOn: "2026-11-01", chargeCents: 109808 } })).toBe(
+    "We added Cyber add-on to your policy from Nov 1, 2026. It costs $1,098.08 for the rest of the term.",
+  );
+  expect(describeEventForCustomer({ type: "endorsement_voided", before: { coverageCode: "cyber", chargeCents: 112110 }, after: {} })).toBe(
+    "We removed Cyber add-on, which was added by mistake. Its $1,121.10 charge was reversed.",
+  );
+  expect(describeEventForCustomer({ type: "policy_cancelled", before: {}, after: { cancelOn: "2027-04-01", totalCreditCents: 150411 } })).toBe(
+    "Your policy was cancelled from Apr 1, 2027. $1,504.11 of unearned premium was credited back.",
+  );
+  expect(describeEventForCustomer({
+    type: "endorsement_corrected",
+    before: { coverageCode: "cyber", effectiveOn: "2026-11-01", chargeCents: 109808, balanceCents: 0 },
+    after: { coverageCode: "cyber", effectiveOn: "2026-10-25", chargeCents: 112110, netCents: 2302, balanceCents: 2302 },
+  })).toBe("We corrected the start date of your Cyber add-on from Nov 1, 2026 to Oct 25, 2026. Because it started 7 days earlier, you owe $23.02 more.");
+  expect(describeEventForCustomer({ type: "policy_issued", before: null, after: { startOn: "2026-10-01", endOn: "2027-10-01", totalCents: 180000 } })).toBe(
+    "Your policy started Oct 1, 2026 and runs to Oct 1, 2027. The premium is $1,800.00.",
+  );
+});

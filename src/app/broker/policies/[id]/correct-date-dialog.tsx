@@ -80,8 +80,8 @@ export function CorrectDateDialog({ snapshot, line, open, onOpenChange }: { snap
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field data-invalid={plan?.ok === false}>
+        <div className="space-y-4">
+          <Field data-invalid={plan?.ok === false && plan.error.code !== "same_date"}>
             <FieldLabel htmlFor="newDate">Correct effective date</FieldLabel>
             <DateInput id="newDate" value={newDate} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={(e) => setNewDate(e.target.value)} />
             {plan?.ok === false && plan.error.code !== "same_date" && <FieldError>{plan.error.message}</FieldError>}

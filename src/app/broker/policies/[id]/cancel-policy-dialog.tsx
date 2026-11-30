@@ -78,7 +78,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           <Field data-invalid={plan?.ok === false}>
             <FieldLabel htmlFor="cancelOn">Cancellation date</FieldLabel>
             <DateInput id="cancelOn" value={cancelOn} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={(e) => setCancelOn(e.target.value)} />

@@ -144,12 +144,12 @@ export function BillingPolicyBody(props: PolicyPageProps) {
   );
 }
 
-/** Every change across all the business's policies in one table (no policy to pick first). */
+/** Every change across all the business's policies in one table (no policy to pick first). The table shows even when empty. */
 export function EndorsementsBody({ portal, basePath, replaceNav }: Props) {
   return (
     <>
       <PageTitle title="Endorsements" description="Changes to your policies during their term, and what each one cost." />
-      {portal.policies.length === 0 ? <NoPolicy /> : <EndorsementsTable rows={endorsementRows(portal)} coverageHref={`${basePath}/coverage`} replaceNav={replaceNav} />}
+      <EndorsementsTable rows={endorsementRows(portal)} coverageHref={`${basePath}/coverage`} replaceNav={replaceNav} />
     </>
   );
 }

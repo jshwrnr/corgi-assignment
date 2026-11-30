@@ -1,8 +1,7 @@
 "use client";
 
-import { Signature } from "lucide-react";
 import { useState } from "react";
-import { EmptyState } from "@/components/empty-state";
+import { EmptyTableRow } from "@/components/empty-table-row";
 import { Money } from "@/components/money";
 import { describeEvent } from "@/components/policy/timeline";
 import { Badge } from "@/components/ui/badge";
@@ -18,16 +17,6 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((r) => r.event.id === openId) ?? null;
 
-  if (rows.length === 0) {
-    return (
-      <EmptyState
-        icon={Signature}
-        title="No changes yet."
-        description="An endorsement changes your policy partway through its term, like adding cyber coverage. Changes your broker makes show up here, with what they cost."
-      />
-    );
-  }
-
   return (
     <>
       <div className="rounded-2xl bg-card p-2">
@@ -41,6 +30,9 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
             </TableRow>
           </TableHeader>
           <TableBody>
+            {rows.length === 0 && (
+              <EmptyTableRow colSpan={4}>No changes yet. When your broker changes a policy partway through its term, like adding cyber coverage, it shows up here with what it cost.</EmptyTableRow>
+            )}
             {rows.map(({ event, policyId, policyNumber, netCents }) => {
               const d = describeEvent(event);
               return (

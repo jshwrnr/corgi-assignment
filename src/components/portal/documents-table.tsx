@@ -2,6 +2,7 @@
 
 import { Mail } from "lucide-react";
 import { useState } from "react";
+import { EmptyTableRow } from "@/components/empty-table-row";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SentEmail } from "@/server/services/evidence";
@@ -26,6 +27,7 @@ export function DocumentsTable({ emails, coverageHref, replaceNav }: { emails: S
             </TableRow>
           </TableHeader>
           <TableBody>
+            {emails.length === 0 && <EmptyTableRow colSpan={3}>Nothing here yet. Policy summaries, receipts and notices we email you will show up here.</EmptyTableRow>}
             {emails.map((e) => (
               <TableRow key={e.id} className="relative cursor-pointer">
                 <TableCell className="max-w-0 w-full font-medium">

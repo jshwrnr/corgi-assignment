@@ -23,7 +23,7 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
           </p>
           {isCredit && <p className="mt-1 max-w-md text-sm text-muted-foreground">You paid more than you owe. This credit goes toward future charges, or your broker can refund it to you.</p>}
         </div>
-        {!readOnly && balance.amountDueCents > 0 && (
+        {!readOnly && !compact && balance.amountDueCents > 0 && (
           <div className="text-right">
             <Button size="lg" disabled>
               Pay <Money cents={balance.amountDueCents} />

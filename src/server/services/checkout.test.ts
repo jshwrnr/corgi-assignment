@@ -21,19 +21,19 @@ test("creates a pending payment for the amount due and a Checkout session", asyn
   const { db, owner, policyId } = await setup();
   const fake = fakeGateway();
   const r = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
-  expect(r).toEqual({ ok: true, value: { url: "https://checkout.stripe.test/1" } });
+  expect(r).toMatchObject({ ok: true, value: { url: expect.stringMatching(/^https:\/\/checkout\.stripe\.test\/\d+$/) } });
   expect(fake.sessions[0]).toMatchObject({ amountCents: 300000, policyId, successUrl: "http://localhost:3000/portal/billing?checkout=success", cancelUrl: "http://localhost:3000/portal/billing?checkout=cancelled" });
   const [p] = await db.select().from(payments).where(eq(payments.policyId, policyId));
-  expect(p).toMatchObject({ direction: "in", status: "pending", amountCents: 300000, stripeCheckoutSessionId: "cs_test_1" });
+  expect(p).toMatchObject({ direction: "in", status: "pending", amountCents: 300000, stripeCheckoutSessionId: expect.stringMatching(/^cs_test_\d+$/) });
   expect(fake.sessions[0]!.paymentId).toBe(p!.id);
 });
 
 test("a second click reuses the open session instead of starting another payment", async () => {
   const { db, owner, policyId } = await setup();
   const fake = fakeGateway();
-  await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  const first = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
   const again = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
-  expect(again).toEqual({ ok: true, value: { url: "https://checkout.stripe.test/1" } });
+  expect(again).toEqual(first);
   expect(fake.sessions).toHaveLength(1);
   expect(await db.select().from(payments).where(eq(payments.policyId, policyId))).toHaveLength(1);
 });

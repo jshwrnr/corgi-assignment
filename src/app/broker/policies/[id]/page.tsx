@@ -16,6 +16,7 @@ import { getPolicyView } from "@/server/services/policy-view";
 import { getAsOfDate } from "@/server/settings";
 import { AddEndorsementDialog } from "./add-endorsement-dialog";
 import { CancelPolicyDialog } from "./cancel-policy-dialog";
+import { RefundCreditDialog } from "./refund-credit-dialog";
 import { CoverageRowActions } from "./coverage-row-actions";
 
 export const metadata: Metadata = { title: "Policy" };
@@ -47,7 +48,8 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           ← Policies
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="order-last ml-auto flex gap-2">
+          <div className="order-last ml-auto flex flex-wrap gap-2">
+            <RefundCreditDialog policyId={snapshot.id} creditCents={balance.creditCents} payments={view.payments} />
             <Button asChild variant="outline">
               <Link href={`/broker/customers/${view.customer.id}/view/billing?policy=${snapshot.id}`}>
                 <Eye /> View as customer

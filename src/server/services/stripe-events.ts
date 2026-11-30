@@ -5,6 +5,7 @@ import type { CalendarDate } from "@/domain/dates";
 import { formatUSD } from "@/domain/money";
 import type { AppDb, Tx } from "../db-types";
 import { postChange } from "../ledger/post";
+import { failRefund, succeedRefund } from "./refunds";
 
 /** The parts of a Stripe event we read. */
 export interface StripeEventLike {
@@ -19,7 +20,7 @@ const uuid = (v: unknown) => (z.uuid().safeParse(v).success ? (v as string) : nu
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 
 function paymentIdOf(o: Obj): string | null {
-  return uuid(meta(o).paymentId) ?? uuid(o.client_reference_id);
+  return uuid(meta(o).paymentId) ?? uuid(meta(o).refundPaymentId) ?? uuid(o.client_reference_id);
 }
 
 async function lockPayment(tx: Tx, paymentId: string) {
@@ -115,6 +116,11 @@ export async function handleStripeEvent(db: AppDb, event: StripeEventLike, ctx: 
         break;
       case "checkout.session.expired":
         await fail(db, paymentId, "The checkout page expired before payment.", ctx.asOf, { onlyIfPending: true });
+        break;
+      case "refund.created":
+      case "refund.updated":
+        if (o.status === "succeeded") await succeedRefund(db, paymentId, ctx.asOf);
+        else if (o.status === "failed" || o.status === "canceled") await failRefund(db, paymentId, `Stripe reported the refund as ${o.status}.`);
         break;
       case "payment_intent.payment_failed": {
         const lastError = o.last_payment_error as Obj | undefined;

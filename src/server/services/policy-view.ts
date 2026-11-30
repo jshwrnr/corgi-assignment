@@ -31,6 +31,8 @@ export interface PaymentView {
   succeededAt: string | null;
   stripePaymentIntentId: string | null;
   stripeRefundId: string | null;
+  /** For refunds: the payment the money goes back to. */
+  refundsPaymentId: string | null;
 }
 
 export interface PolicyView {
@@ -98,6 +100,7 @@ export async function getPolicyView(db: DbOrTx, viewer: SessionUser, policyId: s
       succeededAt: p.succeededAt?.toISOString() ?? null,
       stripePaymentIntentId: p.stripePaymentIntentId,
       stripeRefundId: p.stripeRefundId,
+      refundsPaymentId: p.refundsPaymentId,
     })),
     balance: computeBalance(snapshot.entries),
     lineCurrent,

@@ -53,8 +53,11 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
     const expectedTotalCreditCents = p.totalCreditCents;
     save(
       (idempotencyKey) => cancelPolicyAction({ policyId: snapshot.id, cancelOn, reason, expectedTotalCreditCents, idempotencyKey }),
-      () => {
-        toast.success(`Policy cancelled from ${formatDate(cancelOn)}.`);
+      (value) => {
+        const refund = (value as { refund?: { ok: boolean; value?: { refundedCents: number } } | null }).refund;
+        toast.success(`Policy cancelled from ${formatDate(cancelOn)}.`, {
+          description: refund?.ok && refund.value ? `Refund of $${(refund.value.refundedCents / 100).toFixed(2)} sent through Stripe.` : undefined,
+        });
         onClose();
       },
     );
@@ -127,7 +130,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
                 <PreviewLine
                   label="Refund due to the customer"
                   value={<Money cents={p.refundDueCents} className="text-success" />}
-                  hint="Paid more than the premium they've earned. The refund is sent through Stripe (added in the next step of this build)."
+                  hint="Paid more than the premium they've earned. We'll refund it through Stripe as soon as you confirm."
                   strong
                 />
               ) : (

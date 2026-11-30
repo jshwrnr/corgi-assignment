@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { Eye } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Money } from "@/components/money";
 import { CoverageTable } from "@/components/policy/coverage-table";
 import { LedgerTable } from "@/components/policy/ledger-table";
 import { PolicyStatusBadge } from "@/components/policy/status-badge";
+import { Button } from "@/components/ui/button";
 import { Timeline } from "@/components/policy/timeline";
 import { db } from "@/db";
 import { daysBetween, formatDate } from "@/domain/dates";
@@ -44,7 +46,12 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           ← Policies
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="order-last ml-auto">
+          <div className="order-last ml-auto flex gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/broker/customers/${view.customer.id}/view/billing?policy=${snapshot.id}`}>
+                <Eye /> View as customer
+              </Link>
+            </Button>
             <CancelPolicyDialog snapshot={snapshot} asOf={asOf.date} />
           </div>
           <h1 className="page-title">

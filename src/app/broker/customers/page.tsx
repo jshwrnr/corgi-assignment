@@ -48,7 +48,10 @@ export default async function CustomersPage() {
                     <p className="text-xs text-muted-foreground">{c.email}</p>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{c.policyCount}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="space-x-2 text-right">
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/broker/customers/${c.id}/view/coverage`}>View as customer</Link>
+                    </Button>
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/broker/policies/new?customerId=${c.id}`}>Issue policy</Link>
                     </Button>

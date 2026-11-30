@@ -5,3 +5,9 @@ export function pickPolicy(portal: CustomerPortal, policyParam: string | string[
   const wanted = typeof policyParam === "string" ? policyParam : undefined;
   return portal.policies.find((p) => p.snapshot.id === wanted) ?? portal.policies[0] ?? null;
 }
+
+/** Where "Exit" in "View as customer" takes the broker: the policy they were looking at, else the customers list. */
+export function exitHrefFor(portal: CustomerPortal, policyParam: string | string[] | undefined): string {
+  const policy = pickPolicy(portal, policyParam);
+  return policy ? `/broker/policies/${policy.snapshot.id}` : "/broker/customers";
+}

@@ -19,7 +19,7 @@ export function PaymentStatusBadge({ status, direction, failureReason }: { statu
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={`${label}: see why`} className="cursor-help rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <button type="button" aria-label={`${label}: see why`} className="cursor-default rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <Badge className={cn(s.className, "transition-colors hover:bg-destructive/20")}>{label}</Badge>
         </button>
       </TooltipTrigger>

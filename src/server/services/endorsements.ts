@@ -1,0 +1,65 @@
+import { z } from "zod";
+import { coverageLines } from "@/db/schema";
+import { COVERAGES } from "@/domain/catalog";
+import type { CalendarDate } from "@/domain/dates";
+import { planEndorsement } from "@/domain/endorsement";
+import type { Cents } from "@/domain/money";
+import { err, ok, type Result } from "@/domain/result";
+import type { CoverageCode } from "@/domain/types";
+import { calendarDate, idempotencyKey } from "@/lib/validation";
+import type { SessionUser } from "../auth/session";
+import type { AppDb } from "../db-types";
+import { postChange } from "../ledger/post";
+import { STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
+
+type Ctx = { asOf: CalendarDate };
+const brokerOnly = (actor: SessionUser) => (actor.role === "broker" ? null : err<never>("forbidden", "Only brokers can change policies."));
+const invalid = (e: z.ZodError) => err<never>("invalid_input", e.issues[0]?.message ?? "Check the form.");
+
+const addOnCode = z.enum(["hnoa", "cyber", "increased_limits"] satisfies CoverageCode[]);
+
+export const addEndorsementInput = z.object({
+  policyId: z.uuid(),
+  coverageCode: addOnCode,
+  effectiveOn: calendarDate,
+  expectedChargeCents: z.number().int(),
+  idempotencyKey,
+});
+
+export async function addEndorsement(
+  db: AppDb,
+  actor: SessionUser,
+  raw: z.input<typeof addEndorsementInput>,
+  ctx: Ctx,
+): Promise<Result<{ lineId: string; chargeCents: Cents }>> {
+  const denied = brokerOnly(actor);
+  if (denied) return denied;
+  const parsed = addEndorsementInput.safeParse(raw);
+  if (!parsed.success) return invalid(parsed.error);
+  const input = parsed.data;
+
+  return withLockedPolicy(db, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "add_endorsement" }, async (tx, snapshot) => {
+    const lineId = crypto.randomUUID();
+    const annualPremiumCents = COVERAGES[input.coverageCode].annualPremiumCents;
+    const plan = planEndorsement(snapshot, { coverageLineId: lineId, coverageCode: input.coverageCode, annualPremiumCents, effectiveOn: input.effectiveOn });
+    if (!plan.ok) return plan;
+    if (plan.value.amountCents !== input.expectedChargeCents) return err("stale_preview", STALE_PREVIEW_MESSAGE);
+
+    await tx.insert(coverageLines).values({
+      id: lineId,
+      policyId: snapshot.id,
+      coverageCode: input.coverageCode,
+      annualPremiumCents,
+      effectiveOn: input.effectiveOn,
+      source: "endorsement",
+    });
+    await postChange(tx, {
+      policyId: snapshot.id,
+      actorId: actor.userId,
+      asOf: ctx.asOf,
+      event: { type: "endorsement_added", after: { coverageCode: input.coverageCode, effectiveOn: input.effectiveOn, chargeCents: plan.value.amountCents } },
+      drafts: plan.value.entries,
+    });
+    return ok({ lineId, chargeCents: plan.value.amountCents });
+  });
+}

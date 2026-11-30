@@ -24,8 +24,11 @@ export function PaymentStatusBadge({ status, direction, failureReason }: { statu
         </button>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">
-        <p className="font-medium">{direction === "in" ? "No payment taken" : "No refund sent"}</p>
-        {failureReason && <p>{failureReason}</p>}
+        {/* The tooltip lays children out in a row; one block keeps the title above the reason. */}
+        <div className="space-y-0.5">
+          <p className="font-medium">{direction === "in" ? "No payment taken" : "No refund sent"}</p>
+          {failureReason && <p className="text-background/80">{failureReason}</p>}
+        </div>
       </TooltipContent>
     </Tooltip>
   );

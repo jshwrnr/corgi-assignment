@@ -11,3 +11,8 @@ export function exitHrefFor(portal: CustomerPortal, policyParam: string | string
   const policy = pickPolicy(portal, policyParam);
   return policy ? `/broker/policies/${policy.snapshot.id}` : "/broker/customers";
 }
+
+/** The policy behind a `/billing/[policyId]` page, or null if it isn't this customer's. */
+export function findPolicy(portal: CustomerPortal, policyId: string) {
+  return portal.policies.find((p) => p.snapshot.id === policyId) ?? null;
+}

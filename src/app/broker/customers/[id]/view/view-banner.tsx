@@ -2,12 +2,13 @@
 
 import { Eye, X } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 /** Sticky reminder that the broker is looking at the customer's screens, read-only. */
 export function ViewBanner({ businessName, contactName, exitHrefs }: { businessName: string; contactName: string; exitHrefs: { default: string; byPolicy: Record<string, string> } }) {
-  const policy = useSearchParams().get("policy");
+  const routeParams = useParams<{ policyId?: string }>();
+  const policy = useSearchParams().get("policy") ?? routeParams.policyId ?? null;
   const exit = (policy && exitHrefs.byPolicy[policy]) || exitHrefs.default;
   return (
     <div className="sticky top-2 z-10 max-sm:static flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-foreground px-5 py-3 text-sm text-background shadow-lg">

@@ -121,8 +121,8 @@ export async function startCheckout(
         description: `Policy ${d.policyNumber} — premium due`,
         paymentId: d.paymentId,
         policyId: input.policyId,
-        successUrl: `${ctx.origin}/portal/billing?checkout=success`,
-        cancelUrl: `${ctx.origin}/portal/billing?checkout=cancelled`,
+        successUrl: `${ctx.origin}/portal/billing/${input.policyId}?checkout=success`,
+        cancelUrl: `${ctx.origin}/portal/billing/${input.policyId}?checkout=cancelled`,
         idempotencyKey: `checkout:${d.paymentId}`,
       });
       await db.update(payments).set({ stripeCheckoutSessionId: session.id, stripeCheckoutUrl: session.url }).where(eq(payments.id, d.paymentId));

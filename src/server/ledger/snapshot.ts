@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { coverageLines, ledgerEntries, policies } from "@/db/schema";
+import { COVERAGE_CODES } from "@/domain/catalog";
 import type { PolicySnapshot } from "@/domain/types";
 import type { DbOrTx } from "../db-types";
 
@@ -13,7 +14,7 @@ export async function loadPolicySnapshot(
   const [policy] = opts.forUpdate ? await base.for("update") : await base;
   if (!policy) return null;
   const [lines, entries] = await Promise.all([
-    tx.select().from(coverageLines).where(eq(coverageLines.policyId, policyId)).orderBy(asc(coverageLines.createdAt), asc(coverageLines.id)),
+    tx.select().from(coverageLines).where(eq(coverageLines.policyId, policyId)),
     tx.select().from(ledgerEntries).where(eq(ledgerEntries.policyId, policyId)).orderBy(asc(ledgerEntries.seq)),
   ]);
   return {
@@ -22,7 +23,10 @@ export async function loadPolicySnapshot(
     endOn: policy.endOn,
     status: policy.status,
     cancelledOn: policy.cancelledOn,
-    lines: lines.map((l) => ({
+    // Lines issued together share created_at; break ties by catalog order (General Liability first).
+    lines: lines
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || COVERAGE_CODES.indexOf(a.coverageCode) - COVERAGE_CODES.indexOf(b.coverageCode))
+      .map((l) => ({
       id: l.id,
       coverageCode: l.coverageCode,
       annualPremiumCents: l.annualPremiumCents,

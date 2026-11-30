@@ -107,8 +107,8 @@ export async function correctEffectiveDate(
       event: {
         type: "endorsement_corrected",
         reason: input.reason,
-        before: { coverageCode: line.coverageCode, effectiveOn: p.oldEffectiveOn, chargeCents: p.oldChargeCents },
-        after: { coverageCode: line.coverageCode, effectiveOn: p.newEffectiveOn, chargeCents: p.newChargeCents, netCents: p.netCents },
+        before: { coverageCode: line.coverageCode, effectiveOn: p.oldEffectiveOn, chargeCents: p.oldChargeCents, balanceCents: p.balanceBeforeCents },
+        after: { coverageCode: line.coverageCode, effectiveOn: p.newEffectiveOn, chargeCents: p.newChargeCents, netCents: p.netCents, balanceCents: p.balanceAfterCents },
       },
       drafts: plan.value.entries,
     });

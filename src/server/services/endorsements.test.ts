@@ -89,8 +89,8 @@ test("debrief: correct to Oct 25 → reversal + new charge, line updated, event 
   const [ev] = await db.select().from(policyEvents).where(eq(policyEvents.type, "endorsement_corrected"));
   expect(ev).toMatchObject({
     reason: "Customer's contract started a week earlier",
-    before: { coverageCode: "cyber", effectiveOn: "2026-11-01", chargeCents: 109808 },
-    after: { coverageCode: "cyber", effectiveOn: "2026-10-25", chargeCents: 112110, netCents: 2302 },
+    before: { coverageCode: "cyber", effectiveOn: "2026-11-01", chargeCents: 109808, balanceCents: 289808 },
+    after: { coverageCode: "cyber", effectiveOn: "2026-10-25", chargeCents: 112110, netCents: 2302, balanceCents: 292110 },
   });
   expect(computeBalance(snap!.entries).balanceCents).toBe(180000 + 112110);
 });

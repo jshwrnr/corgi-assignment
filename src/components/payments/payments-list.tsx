@@ -34,7 +34,7 @@ export function PaymentsList({ payments }: { payments: PaymentView[] }) {
                   <p className="font-mono text-xs text-muted-foreground">{p.stripeRefundId ?? p.stripePaymentIntentId ?? (p.status === "failed" ? "No payment taken" : "Waiting for Stripe")}</p>
                   {p.failureReason && <p className="text-xs text-destructive">{p.failureReason}</p>}
                 </TableCell>
-                <TableCell className="align-top">
+                <TableCell>
                   <PaymentStatusBadge status={p.status} direction={p.direction} />
                 </TableCell>
                 <TableCell className="text-right align-top">

@@ -30,7 +30,7 @@ export function ResetDemo() {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="surface" onClick={() => setOpen(true)}>
         <RotateCcw /> Reset demo
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

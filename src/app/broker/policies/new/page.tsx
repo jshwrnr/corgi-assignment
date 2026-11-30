@@ -15,7 +15,7 @@ export default async function NewPolicyPage({ searchParams }: PageProps<"/broker
 
   return (
     <>
-      <PageTitle lead="Issue a" highlight="policy." description="Commercial General Liability, with optional add-ons. Premiums are calculated by the day." />
+      <PageTitle title="Issue a policy" description="Commercial General Liability, with optional add-ons. Premiums are calculated by the day." />
       <IssueForm
         customers={customers.map((c) => ({ id: c.id, businessName: c.businessName }))}
         defaultCustomerId={customers.some((c) => c.id === preselected) ? preselected : undefined}

@@ -20,7 +20,7 @@ export default async function LoginPage() {
         </div>
         <div className="rounded-2xl bg-card p-8">
           <h1 className="page-title">
-            Welcome <span className="text-primary">back.</span>
+            Welcome back
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">Log in to manage policies or check your coverage and billing.</p>
           <LoginForm accounts={DEMO_ACCOUNTS.map(({ label, email, password }) => ({ label, email, password }))} />

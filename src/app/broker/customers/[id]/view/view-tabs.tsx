@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-export function ViewTabs({ basePath }: { basePath: string }) {
+export function ViewTabs({ basePath, replace }: { basePath: string; replace?: boolean }) {
   const pathname = usePathname();
   const policy = useSearchParams().get("policy");
   const tabs = [
@@ -14,11 +14,12 @@ export function ViewTabs({ basePath }: { basePath: string }) {
     { label: "Documents", href: `${basePath}/documents` },
   ];
   return (
-    <nav className="flex gap-1 overflow-x-auto rounded-full bg-card p-1 text-sm whitespace-nowrap">
+    <nav className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-card p-1 text-sm whitespace-nowrap">
       {tabs.map((t) => (
         <Link
           key={t.href}
           href={policy ? `${t.href}?policy=${policy}` : t.href}
+          replace={replace}
           className={cn("rounded-full px-4 py-1.5", pathname === t.href ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
         >
           {t.label}

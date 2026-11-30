@@ -1,16 +1,16 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { DateInput } from "@/components/date-input";
+import { DatePicker } from "@/components/date-picker";
 import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { COVERAGE_CODES, COVERAGES } from "@/domain/catalog";
 import { addYears, type CalendarDate, daysBetween, parseCalendarDate } from "@/domain/dates";
@@ -19,8 +19,11 @@ import { planIssuance } from "@/domain/issuance";
 import type { CoverageCode } from "@/domain/types";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { issuePolicyAction } from "@/server/actions/policies";
+import { CustomerDialog, type NewCustomer } from "../../customers/add-customer-dialog";
 
 const ADD_ONS = COVERAGE_CODES.filter((c) => COVERAGES[c].kind === "addon");
+/** Sentinel Select value for the "New customer" row; never stored as the selection. */
+const NEW_CUSTOMER = "__new_customer__";
 
 function isDate(s: string) {
   try {
@@ -31,8 +34,10 @@ function isDate(s: string) {
   }
 }
 
-export function IssueForm({ customers, defaultCustomerId, asOf }: { customers: { id: string; businessName: string }[]; defaultCustomerId?: string; asOf: CalendarDate }) {
+export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf }: { customers: { id: string; businessName: string }[]; defaultCustomerId?: string; asOf: CalendarDate }) {
   const router = useRouter();
+  const [customers, setCustomers] = useState(initialCustomers);
+  const [newCustomerOpen, setNewCustomerOpen] = useState(false);
   const [customerId, setCustomerId] = useState(defaultCustomerId ?? "");
   const [startOn, setStartOn] = useState<string>(asOf);
   const [endOn, setEndOn] = useState<string>(addYears(asOf, 1));
@@ -54,6 +59,16 @@ export function IssueForm({ customers, defaultCustomerId, asOf }: { customers: {
   const onStartChange = (v: string) => {
     setStartOn(v);
     if (!endTouched && isDate(v)) setEndOn(addYears(v, 1));
+  };
+
+  const onCustomerChange = (value: string) => {
+    if (value === NEW_CUSTOMER) setNewCustomerOpen(true);
+    else setCustomerId(value);
+  };
+
+  const onCustomerCreated = (customer: NewCustomer) => {
+    setCustomers((prev) => [...prev, customer]);
+    setCustomerId(customer.id);
   };
 
   const submit = () => {
@@ -87,39 +102,57 @@ export function IssueForm({ customers, defaultCustomerId, asOf }: { customers: {
         <FieldGroup>
           <Field>
             <FieldLabel>Customer</FieldLabel>
-            <Select value={customerId} onValueChange={setCustomerId}>
+            <Select value={customerId} onValueChange={onCustomerChange}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Choose a business" />
               </SelectTrigger>
               <SelectContent>
-                {customers.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.businessName}
+                <SelectGroup>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.businessName}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectItem value={NEW_CUSTOMER}>
+                    <Plus /> New customer
                   </SelectItem>
-                ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
+            <CustomerDialog open={newCustomerOpen} onOpenChange={setNewCustomerOpen} onCreated={onCustomerCreated} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="startOn">Start date</FieldLabel>
-              <DateInput id="startOn" value={startOn} onChange={(e) => onStartChange(e.target.value)} />
+              <DatePicker id="startOn" value={startOn} onChange={onStartChange} />
             </Field>
             <Field data-invalid={preview?.ok === false}>
-              <FieldLabel htmlFor="endOn">End date</FieldLabel>
-              <DateInput
+              <div className="flex items-center gap-1.5">
+                <FieldLabel htmlFor="endOn">End date</FieldLabel>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" aria-label="About the end date" className="text-muted-foreground hover:text-foreground">
+                      <Info className="size-3.5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-64">
+                    Up to 12 months.{termDays !== null && termDays > 0 ? ` ${termDays} days of cover.` : ""} Coverage ends at the start of this day.
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+              <DatePicker
                 id="endOn"
                 value={endOn}
                 min={isDate(startOn) ? startOn : undefined}
                 max={isDate(startOn) ? addYears(startOn, 1) : undefined}
-                onChange={(e) => {
+                onChange={(v) => {
                   setEndTouched(true);
-                  setEndOn(e.target.value);
+                  setEndOn(v);
                 }}
               />
-              <FieldDescription>
-                Up to 12 months.{termDays !== null && termDays > 0 ? ` ${termDays} days of cover.` : ""} Coverage ends at the start of this day.
-              </FieldDescription>
               {preview?.ok === false && <FieldError>{preview.error.message}</FieldError>}
             </Field>
           </div>
@@ -168,7 +201,7 @@ export function IssueForm({ customers, defaultCustomerId, asOf }: { customers: {
             {error}
           </p>
         )}
-        <Button size="lg" className="w-full" disabled={pending || !preview?.ok || !customerId} onClick={submit}>
+        <Button className="w-full" disabled={pending || !preview?.ok || !customerId} onClick={submit}>
           {pending ? "Issuing…" : "Issue policy"}
         </Button>
       </aside>

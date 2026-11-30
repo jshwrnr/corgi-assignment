@@ -5,8 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +27,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import type { CalendarDate } from "@/domain/dates";
 import { logoutAction } from "@/server/auth/actions";
@@ -41,7 +40,6 @@ export interface AppShellProps {
   roleLabel: string;
   user: { name: string; email: string };
   asOf: { date: CalendarDate; isOverride: boolean };
-  primaryAction?: { label: string; href: string };
   children: ReactNode;
 }
 
@@ -54,7 +52,64 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-export function AppShell({ navKey, orgName, roleLabel, user, asOf, primaryAction, children }: AppShellProps) {
+function UserIdentity({ user }: { user: AppShellProps["user"] }) {
+  return (
+    <>
+      <Avatar className="size-8">
+        <AvatarFallback className="bg-primary/10 text-xs font-medium text-[#1d4ed8]">
+          {initials(user.name)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="grid flex-1 text-left text-sm leading-tight">
+        <span className="truncate font-medium">{user.name}</span>
+        <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+      </div>
+    </>
+  );
+}
+
+function NavUser({ user }: { user: AppShellProps["user"] }) {
+  const { isMobile } = useSidebar();
+
+  return (
+    <SidebarMenuItem>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <SidebarMenuButton
+            size="lg"
+            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+          >
+            <UserIdentity user={user} />
+            <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+          </SidebarMenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+          side={isMobile ? "bottom" : "right"}
+          align="end"
+          sideOffset={4}
+        >
+          <DropdownMenuLabel className="p-0 font-normal text-foreground">
+            <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+              <UserIdentity user={user} />
+            </div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <form action={logoutAction}>
+            <DropdownMenuItem asChild>
+              <button type="submit" className="w-full">
+                <LogOut />
+                Log out
+              </button>
+            </DropdownMenuItem>
+          </form>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </SidebarMenuItem>
+  );
+}
+
+export function AppShell({ navKey, orgName, roleLabel, user, asOf, children }: AppShellProps) {
   const pathname = usePathname();
   const nav = NAVS[navKey];
   const current = nav.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
@@ -98,60 +153,15 @@ export function AppShell({ navKey, orgName, roleLabel, user, asOf, primaryAction
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton size="lg">
-                    <Avatar className="size-8">
-                      <AvatarFallback className="bg-primary/10 text-xs font-medium text-[#cc4a00]">{initials(user.name)}</AvatarFallback>
-                    </Avatar>
-                    <div className="grid flex-1 text-left leading-tight">
-                      <span className="truncate text-sm font-medium">{user.name}</span>
-                      <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                    </div>
-                    <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
-                  </SidebarMenuButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width)">
-                  <DropdownMenuLabel className="font-normal">
-                    <p className="text-sm font-medium">{user.name}</p>
-                    <p className="text-xs text-muted-foreground">{user.email}</p>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <form action={logoutAction}>
-                    <DropdownMenuItem asChild>
-                      <button type="submit" className="w-full">
-                        <LogOut />
-                        Log out
-                      </button>
-                    </DropdownMenuItem>
-                  </form>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </SidebarMenuItem>
+            <NavUser user={user} />
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="bg-background">
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+        <header className="flex h-16 shrink-0 items-center gap-2 px-4">
           <SidebarTrigger className="-ml-1" />
-          <div className="mx-1 h-4 w-px bg-border" />
-          <Breadcrumb className="hidden sm:block">
-            <BreadcrumbList>
-              <BreadcrumbItem className="text-muted-foreground">Insurance</BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{current?.title ?? ""}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
           <div className="ml-auto flex items-center gap-2">
-            <AsOfChip date={asOf.date} isOverride={asOf.isOverride} />
-            {primaryAction && (
-              <Button asChild size="lg" className="hidden sm:inline-flex">
-                <Link href={primaryAction.href}>{primaryAction.label}</Link>
-              </Button>
-            )}
+            <AsOfChip date={asOf.date} isOverride={asOf.isOverride} canChange={navKey === "broker"} />
           </div>
         </header>
         <div className="flex-1 p-4 md:p-6">

@@ -17,6 +17,8 @@ interface Props {
   policyParam: string | string[] | undefined;
   basePath: string;
   readOnly?: boolean;
+  /** Inside the "View as customer" modal: links replace history so closing the modal goes straight back. */
+  replaceNav?: boolean;
 }
 
 function NoPolicy() {
@@ -29,35 +31,35 @@ function NoPolicy() {
   );
 }
 
-export function CoverageBody({ portal, policyParam, basePath, readOnly }: Props) {
+export function CoverageBody({ portal, policyParam, basePath, readOnly, replaceNav }: Props) {
   const view = pickPolicy(portal, policyParam);
   return (
     <>
-      <PageTitle lead="Your" highlight="Coverage." description={portal.customer.businessName} />
+      <PageTitle title="Coverage" description={portal.customer.businessName} />
       {!view ? (
         <NoPolicy />
       ) : (
         <>
-          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/coverage`} />
+          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/coverage`} replace={replaceNav} />
           <CoverageOverview view={view} />
-          <AmountDueCard view={view} readOnly={readOnly} compact billingHref={`${basePath}/billing?policy=${view.snapshot.id}`} />
+          <AmountDueCard view={view} readOnly={readOnly} compact billingHref={`${basePath}/billing?policy=${view.snapshot.id}`} replaceNav={replaceNav} />
         </>
       )}
     </>
   );
 }
 
-export function BillingBody({ portal, policyParam, basePath, readOnly }: Props) {
+export function BillingBody({ portal, policyParam, basePath, readOnly, replaceNav }: Props) {
   const view = pickPolicy(portal, policyParam);
   return (
     <>
-      <PageTitle lead="Payments &" highlight="Statement." description="Every charge, payment and refund, with the math behind it." />
+      <PageTitle title="Billing" description="Every charge, payment and refund, with the math behind it." />
       {!view ? (
         <NoPolicy />
       ) : (
         <>
           {!readOnly && <CheckoutReturn waiting={view.payments.some((p) => p.status === "pending" || p.status === "processing")} />}
-          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/billing`} />
+          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/billing`} replace={replaceNav} />
           <AmountDueCard view={view} readOnly={readOnly} />
           <Statement view={view} />
           <PaymentsList payments={view.payments} />
@@ -67,16 +69,16 @@ export function BillingBody({ portal, policyParam, basePath, readOnly }: Props) 
   );
 }
 
-export function EndorsementsBody({ portal, policyParam, basePath }: Props) {
+export function EndorsementsBody({ portal, policyParam, basePath, replaceNav }: Props) {
   const view = pickPolicy(portal, policyParam);
   return (
     <>
-      <PageTitle lead="Your" highlight="Coverage changes." description="Changes to your policy during its term, and what each one cost." />
+      <PageTitle title="Endorsements" description="Changes to your policy during its term, and what each one cost." />
       {!view ? (
         <NoPolicy />
       ) : (
         <>
-          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/endorsements`} />
+          <PolicySwitcher policies={portal.policies} currentId={view.snapshot.id} basePath={`${basePath}/endorsements`} replace={replaceNav} />
           <EndorsementFeed view={view} />
         </>
       )}

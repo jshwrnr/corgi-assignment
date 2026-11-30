@@ -4,11 +4,13 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageTitle } from "@/components/page-title";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/db";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/current-user";
 import { demoInbox } from "@/server/email/resend-mailer";
 import { listIntegrationEvents } from "@/server/services/evidence";
+import { EventPayloadDialog } from "./event-payload-dialog";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -28,25 +30,11 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
 
   return (
     <>
-      <PageTitle lead="Integration" highlight="Events." description="Every Stripe webhook received and every email sent through Resend — the record behind each payment, refund and notice." />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl bg-card p-5 text-sm">
-          <p className="font-medium">Stripe — live (test mode)</p>
-          <p className="text-muted-foreground">Checkout payments (card, US bank account), refunds, signed webhooks.</p>
-        </div>
-        <div className="rounded-2xl bg-card p-5 text-sm">
-          <p className="font-medium">Resend — live (test sender)</p>
-          <p className="text-muted-foreground">Customer notices, delivered to one demo inbox because customers are fictional.</p>
-        </div>
-        <div className="rounded-2xl bg-card p-5 text-sm">
-          <p className="font-medium">Simulated</p>
-          <p className="text-muted-foreground">The demo clock, seeded customers and the price list.</p>
-        </div>
-      </div>
+      <PageTitle title="Integrations" description="Every Stripe webhook received and every email sent through Resend — the record behind each payment, refund and notice." />
       {!demoInbox() && (
         <p className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">Emails are switched off: EMAIL_TO_OVERRIDE isn't set on this deployment, so no Resend sends will appear below.</p>
       )}
-      <nav className="flex gap-1 rounded-full bg-card p-1 text-sm">
+      <nav className="flex w-fit gap-1 rounded-full bg-card p-1 text-sm">
         {tabs.map((t) => (
           <Link key={t.label} href={t.href} className={cn("rounded-full px-4 py-1.5", t.active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             {t.label}
@@ -57,39 +45,66 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
       {events.length === 0 ? (
         <EmptyState icon={Plug} title="No events yet." description="Payments, refunds and emails will be logged here as they happen." />
       ) : (
-        <ul className="space-y-2">
-          {events.map((e) => {
-            const failed = e.type === "email.failed";
-            const done = !!e.processedAt && !failed;
-            return (
-              <li key={e.id}>
-                <details className="group rounded-2xl bg-card">
-                  <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 text-sm [&::-webkit-details-marker]:hidden">
-                    <Badge variant="secondary" className={e.provider === "stripe" ? "bg-[#635bff]/10 text-[#635bff]" : "bg-foreground/10"}>
-                      {e.provider === "stripe" ? "Stripe" : "Resend"}
-                    </Badge>
-                    <span className="font-mono text-xs">{e.type}</span>
-                    {e.eventId.startsWith("evt_seed_") && <Badge variant="outline">Seeded demo data</Badge>}
-                    {e.type === "email.failed" && <span className="text-xs text-destructive">{String((e.payload as { error?: unknown })?.error ?? "")}</span>}
-                    {e.policyNumber && e.policyId && (
-                      <Link href={`/broker/policies/${e.policyId}`} className="text-xs text-primary hover:underline">
-                        {e.policyNumber}
-                      </Link>
-                    )}
-                    <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-                      {failed ? <CircleAlert className="size-3.5 text-destructive" /> : done ? <CheckCircle2 className="size-3.5 text-success" /> : null}
-                      {when(e.receivedAt)}
-                    </span>
-                  </summary>
-                  <div className="space-y-2 border-t px-5 py-4">
-                    <p className="font-mono text-xs text-muted-foreground">id {e.eventId}</p>
-                    <pre className="max-h-96 overflow-auto rounded-xl bg-muted p-3 text-xs">{JSON.stringify(e.payload, null, 2)}</pre>
-                  </div>
-                </details>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="rounded-2xl bg-card p-2">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Provider</TableHead>
+                <TableHead>Event</TableHead>
+                <TableHead>Policy</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Received</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {events.map((e) => {
+                const failed = e.type === "email.failed";
+                const done = !!e.processedAt && !failed;
+                return (
+                  <TableRow key={e.id}>
+                    <TableCell>
+                      <Badge variant="secondary" className={e.provider === "stripe" ? "bg-[#635bff]/10 text-[#635bff]" : "bg-foreground/10"}>
+                        {e.provider === "stripe" ? "Stripe" : "Resend"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-mono text-xs">{e.type}</p>
+                      {e.eventId.startsWith("evt_seed_") && <p className="text-xs text-muted-foreground">Seeded demo data</p>}
+                      {failed && <p className="max-w-md truncate text-xs text-destructive">{String((e.payload as { error?: unknown })?.error ?? "")}</p>}
+                    </TableCell>
+                    <TableCell>
+                      {e.policyNumber && e.policyId ? (
+                        <Link href={`/broker/policies/${e.policyId}`} className="font-medium text-primary hover:underline">
+                          {e.policyNumber}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {failed ? (
+                        <span className="flex items-center gap-1 text-destructive">
+                          <CircleAlert className="size-3.5" /> Failed
+                        </span>
+                      ) : done ? (
+                        <span className="flex items-center gap-1">
+                          <CheckCircle2 className="size-3.5 text-success" /> Processed
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Received</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{when(e.receivedAt)}</TableCell>
+                    <TableCell className="text-right">
+                      <EventPayloadDialog type={e.type} eventId={e.eventId} payload={e.payload} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </>
   );

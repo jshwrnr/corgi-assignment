@@ -8,7 +8,7 @@ import type { PolicyView } from "@/server/services/policy-view";
 import { cn } from "@/lib/utils";
 
 /** The big "what do I owe and why" card. `compact` is the version on the Coverage page. */
-export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: PolicyView; readOnly?: boolean; compact?: boolean; billingHref?: string }) {
+export function AmountDueCard({ view, readOnly, compact, billingHref, replaceNav }: { view: PolicyView; readOnly?: boolean; compact?: boolean; billingHref?: string; replaceNav?: boolean }) {
   const { balance } = view;
   const breakdown = compact ? null : amountDueBreakdown(view.snapshot);
   const isCredit = balance.creditCents > 0;
@@ -35,8 +35,10 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
           <PayButton policyId={view.snapshot.id} amountCents={balance.amountDueCents} />
         )}
         {compact && billingHref && (
-          <Button asChild variant="outline">
-            <Link href={billingHref}>See statement</Link>
+          <Button asChild variant="surface">
+            <Link href={billingHref} replace={replaceNav}>
+              See statement
+            </Link>
           </Button>
         )}
       </div>

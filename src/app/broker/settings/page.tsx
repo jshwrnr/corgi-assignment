@@ -3,7 +3,7 @@ import { PageTitle } from "@/components/page-title";
 import { formatDate } from "@/domain/dates";
 import { requireUser } from "@/server/auth/current-user";
 import { getAsOfDate } from "@/server/settings";
-import { DemoClockForm } from "./demo-clock-form";
+import { DemoClockForm } from "@/components/demo-clock-form";
 import { ResetDemo } from "./reset-demo";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const asOf = await getAsOfDate();
   return (
     <>
-      <PageTitle lead="Demo" highlight="Settings." />
+      <PageTitle title="Settings" />
       <section className="space-y-4 rounded-2xl bg-card p-6">
         <div className="space-y-1">
           <h2 className="font-heading text-lg font-medium">Demo clock</h2>

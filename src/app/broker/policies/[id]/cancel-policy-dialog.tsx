@@ -1,9 +1,9 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { Ban, Info } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DateInput } from "@/components/date-input";
+import { DatePicker } from "@/components/date-picker";
 import { Money } from "@/components/money";
 import { PreviewLine } from "@/components/policy/preview-line";
 import { Button } from "@/components/ui/button";
@@ -25,8 +25,8 @@ export function CancelPolicyDialog({ snapshot, asOf }: { snapshot: PolicySnapsho
   if (snapshot.status !== "active") return null;
   return (
     <>
-      <Button variant="outline" className="text-destructive" onClick={() => setOpen(true)}>
-        Cancel policy
+      <Button variant="surface" className="text-destructive" onClick={() => setOpen(true)}>
+        <Ban /> Cancel policy
       </Button>
       {open && <CancelPolicyDialogBody snapshot={snapshot} asOf={asOf} onClose={() => setOpen(false)} />}
     </>
@@ -84,7 +84,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
         <div className="space-y-4">
           <Field data-invalid={plan?.ok === false}>
             <FieldLabel htmlFor="cancelOn">Cancellation date</FieldLabel>
-            <DateInput id="cancelOn" value={cancelOn} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={(e) => setCancelOn(e.target.value)} />
+            <DatePicker id="cancelOn" value={cancelOn} min={snapshot.startOn} max={addDays(snapshot.endOn, -1)} onChange={setCancelOn} />
             {plan?.ok === false && <FieldError>{plan.error.message}</FieldError>}
             {plan === null && <FieldError>Enter a valid date.</FieldError>}
           </Field>

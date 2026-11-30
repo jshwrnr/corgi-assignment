@@ -44,3 +44,10 @@ test("catalog matches spec prices", () => {
   expect(COVERAGES.cyber).toMatchObject({ kind: "addon", annualPremiumCents: 120000, deductibleCents: 250000 });
   expect(COVERAGES.increased_limits).toMatchObject({ kind: "addon", annualPremiumCents: 60000, deductibleCents: null });
 });
+
+import { chargeBreakdown } from "./charge";
+
+test("chargeBreakdown is the calculation without repeating the coverage name or total", () => {
+  const c = computeLineCharge({ coverageCode: "cyber", annualPremiumCents: 120000, effectiveOn: "2026-11-01", policyStartOn: "2026-10-01", policyEndOn: "2027-10-01" });
+  expect(chargeBreakdown(c.explanation)).toBe("$1,200/yr × 334 of 365 days");
+});

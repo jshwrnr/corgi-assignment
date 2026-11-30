@@ -13,6 +13,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { COVERAGE_CODES, COVERAGES } from "@/domain/catalog";
+import { chargeBreakdown } from "@/domain/charge";
 import { addYears, type CalendarDate, daysBetween, parseCalendarDate } from "@/domain/dates";
 import { formatUSD } from "@/domain/money";
 import { planIssuance } from "@/domain/issuance";
@@ -178,40 +179,20 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
           <>
             <ul className="space-y-3 text-sm">
               {preview.value.entries.map((e) => (
-                <li key={e.coverageLineId} className="flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-1.5">
-                    {COVERAGES[e.coverageLineId as CoverageCode].name}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label={`How the ${COVERAGES[e.coverageLineId as CoverageCode].name} premium is calculated`}
-                          className="text-muted-foreground hover:text-foreground"
-                        >
-                          <Info className="size-3.5" />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-64">{e.explanation.text}</TooltipContent>
-                    </Tooltip>
-                  </span>
-                  <Money cents={e.amountCents} />
+                <li key={e.coverageLineId} className="space-y-0.5">
+                  <div className="flex justify-between gap-3">
+                    <span>{COVERAGES[e.coverageLineId as CoverageCode].name}</span>
+                    <Money cents={e.amountCents} />
+                  </div>
+                  <p className="text-xs text-muted-foreground">{chargeBreakdown(e.explanation)}</p>
                 </li>
               ))}
             </ul>
             <div className="flex items-baseline justify-between border-t pt-4">
-              <span className="flex items-center gap-1.5 text-sm font-medium">
-                Total due
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button type="button" aria-label="When the total is billed" className="text-muted-foreground hover:text-foreground">
-                      <Info className="size-3.5" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-64">Billed in full when the policy is issued. The customer pays from their portal.</TooltipContent>
-                </Tooltip>
-              </span>
+              <span className="text-sm font-medium">Total due</span>
               <Money cents={preview.value.totalCents} className="font-heading text-2xl font-medium" />
             </div>
+            <p className="text-xs text-muted-foreground">Billed in full when the policy is issued. The customer pays from their portal.</p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">Pick valid dates to see the premium.</p>

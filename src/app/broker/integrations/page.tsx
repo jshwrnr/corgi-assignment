@@ -55,7 +55,9 @@ export default async function IntegrationsPage({ searchParams }: PageProps<"/bro
                 <TableHead>Policy</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Received</TableHead>
-                <TableHead />
+                <TableHead className="w-0">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

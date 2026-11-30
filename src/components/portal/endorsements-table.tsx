@@ -1,5 +1,6 @@
 "use client";
 
+import { Signature } from "lucide-react";
 import { useState } from "react";
 import { EmptyTableRow } from "@/components/empty-table-row";
 import { Money } from "@/components/money";
@@ -31,7 +32,7 @@ export function EndorsementsTable({ rows, coverageHref, replaceNav }: { rows: En
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyTableRow colSpan={4}>No changes yet. When your broker changes a policy partway through its term, like adding cyber coverage, it shows up here with what it cost.</EmptyTableRow>
+              <EmptyTableRow colSpan={4} icon={Signature}>No changes yet. When your broker changes a policy partway through its term, like adding cyber coverage, it shows up here with what it cost.</EmptyTableRow>
             )}
             {rows.map(({ event, policyId, policyNumber, netCents }) => {
               const d = describeEvent(event);

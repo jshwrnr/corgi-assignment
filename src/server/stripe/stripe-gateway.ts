@@ -20,6 +20,8 @@ export const stripeGateway: PaymentsGateway = {
         mode: "payment",
         // Card and US bank account (ACH) so pending/processing can be demonstrated.
         allowed_payment_method_types: ["card", "us_bank_account"],
+        // Always charge in USD (the brief's currency); don't convert to the visitor's local currency.
+        adaptive_pricing: { enabled: false },
         client_reference_id: a.paymentId,
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: a.amountCents, product_data: { name: a.description } } }],
         metadata: { paymentId: a.paymentId, policyId: a.policyId },

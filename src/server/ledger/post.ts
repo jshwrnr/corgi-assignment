@@ -18,7 +18,8 @@ export async function postChange(
   tx: Tx,
   args: {
     policyId: string;
-    actorId: string;
+    /** null for system actions (e.g. a Stripe webhook). */
+    actorId: string | null;
     asOf: CalendarDate;
     event: { type: PolicyEventType; reason?: string; before?: unknown; after?: unknown };
     drafts: (LedgerEntryDraft & { paymentId?: string })[];

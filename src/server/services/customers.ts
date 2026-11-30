@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { customers, policies, users } from "@/db/schema";
+import { customerMembers, customers, policies, users } from "@/db/schema";
 import { err, ok, type Result } from "@/domain/result";
 import { idempotencyKey } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
@@ -38,7 +38,7 @@ export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input
 
   let password: string | null = null;
   const result = await db.transaction((tx) =>
-    withIdempotency<CreatedCustomer>(tx, input.idempotencyKey, "create_customer", async () => {
+    withIdempotency<CreatedCustomer>(tx, { key: input.idempotencyKey, action: "create_customer", scope: `${actor.userId}:${organizationId}` }, async () => {
       const [taken] = await tx.select({ id: users.id }).from(users).where(eq(users.email, input.email)).limit(1);
       if (taken) return err("email_taken", "Someone already uses that email to log in.");
       const [customer] = await tx
@@ -46,13 +46,17 @@ export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input
         .values({ organizationId, businessName: input.businessName, contactName: input.contactName, email: input.email })
         .returning({ id: customers.id });
       password = generatePassword();
-      await tx.insert(users).values({
-        email: input.email,
-        name: input.contactName,
-        role: "owner",
-        customerId: customer!.id,
-        passwordHash: await hashPassword(password),
-      });
+      const [owner] = await tx
+        .insert(users)
+        .values({
+          email: input.email,
+          name: input.contactName,
+          role: "owner",
+          customerId: customer!.id,
+          passwordHash: await hashPassword(password),
+        })
+        .returning({ id: users.id });
+      await tx.insert(customerMembers).values({ customerId: customer!.id, userId: owner!.id });
       // Stored for replays without the password.
       return ok({ customerId: customer!.id, login: { email: input.email, password: null } });
     }),

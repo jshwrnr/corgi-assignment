@@ -18,7 +18,7 @@ export function withLockedPolicy<T>(
   run: (tx: Tx, snapshot: PolicySnapshot) => Promise<Result<T>>,
 ): Promise<Result<T>> {
   return db.transaction((tx) =>
-    withIdempotency<T>(tx, args.idempotencyKey, args.action, async () => {
+    withIdempotency<T>(tx, { key: args.idempotencyKey, action: args.action, scope: `${actor.userId}:${args.policyId}` }, async () => {
       const snapshot = await loadPolicySnapshot(tx, args.policyId, { forUpdate: true });
       if (!snapshot || !(await canSeePolicy(tx, actor, snapshot.id))) return err("policy_not_found", "That policy doesn't exist.");
       return run(tx, snapshot);

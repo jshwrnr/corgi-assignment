@@ -99,19 +99,9 @@ export async function startCheckout(
     if (d.kind === "reuse") return ok({ url: d.url });
 
     if (d.kind === "close") {
-      for (const s of d.sessions) {
-        const result = await gateway.expireCheckoutSession(s.sessionId);
-        if (result === "already_complete") {
-          return err("payment_confirming", "Your earlier payment went through and is being confirmed. This page will update in a moment.");
-        }
-        await db
-          .update(payments)
-          .set({ checkoutClosedAt: new Date() })
-          .where(eq(payments.id, s.paymentId));
-        await db
-          .update(payments)
-          .set({ status: "failed", failureKind: "replaced", failureReason: "Replaced by a new payment page." })
-          .where(and(eq(payments.id, s.paymentId), inArray(payments.status, ["pending"])));
+      const closed = await closeSessions(db, gateway, d.sessions, "Replaced by a new payment page.");
+      if (closed === "already_complete") {
+        return err("payment_confirming", "Your earlier payment went through and is being confirmed. This page will update in a moment.");
       }
       continue; // decide again with the old pages closed
     }
@@ -137,4 +127,30 @@ export async function startCheckout(
     }
   }
   return err("payment_starting", "Your payment page is opening. Try again in a moment.");
+}
+
+/** Closes Checkout pages in Stripe and records them as closed. Stops at a page that was already paid. */
+async function closeSessions(db: AppDb, gateway: PaymentsGateway, sessions: { paymentId: string; sessionId: string }[], reason: string): Promise<"closed" | "already_complete"> {
+  for (const s of sessions) {
+    const result = await gateway.expireCheckoutSession(s.sessionId);
+    if (result === "already_complete") return "already_complete";
+    await db.update(payments).set({ checkoutClosedAt: new Date() }).where(eq(payments.id, s.paymentId));
+    await db
+      .update(payments)
+      .set({ status: "failed", failureKind: "replaced", failureReason: reason })
+      .where(and(eq(payments.id, s.paymentId), inArray(payments.status, ["pending"])));
+  }
+  return "closed";
+}
+
+/**
+ * After a change that alters what's due (a cancellation), closes every payment page that could still take the old
+ * amount. A page already paid is left to its webhook, which books the payment (and refunds it if the policy is cancelled).
+ * Called by the system after the change is saved, so no actor check.
+ */
+export async function closeOpenCheckouts(db: AppDb, gateway: PaymentsGateway, policyId: string): Promise<void> {
+  const rows = await db.select().from(payments).where(eq(payments.policyId, policyId));
+  for (const p of payableSessions(rows)) {
+    await closeSessions(db, gateway, [{ paymentId: p.id, sessionId: p.stripeCheckoutSessionId! }], "Closed: the policy was cancelled, so the amount due changed.");
+  }
 }

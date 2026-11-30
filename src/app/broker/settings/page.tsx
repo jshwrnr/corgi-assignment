@@ -60,7 +60,7 @@ export default async function SettingsPage() {
             </InfoTip>
           </CardTitle>
           <CardDescription>
-            {demoOrganization.name} has three businesses ready to try. Reset rebuilds them as seeded and sets the demo clock back to Nov 22, 2026. Other organizations
+            {demoOrganization.name} has three businesses ready to try. Reset rebuilds them as seeded and sets the demo clock back to Nov 22, 2026 (or to another organization's latest entry, if that's later). Other organizations
             aren&apos;t touched.
           </CardDescription>
         </CardHeader>

@@ -105,3 +105,58 @@ test("a refund confirmed by webhook before its Stripe id was saved still records
   const entry = (await loadPolicySnapshot(db, policyId))!.entries.find((e) => e.paymentId === row!.id)!;
   expect(entry.explanation.inputs.stripeRefundId).toBe("re_early_1");
 });
+
+test("Stripe times out after creating a refund: the row stays pending, and a retry resends it with the same key (no double refund)", async () => {
+  const { db, broker, policyId } = await paidDebrief();
+  await cancelPolicy(db, broker, { policyId, cancelOn: "2027-04-01", reason: "Business closed", expectedTotalCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  const fake = fakeGateway({ refundFailsOnce: "timeout" });
+  const first = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  // Split newest-first: $1,098.08 from the Cyber payment (its answer is lost), $406.03 from the GL payment.
+  expect(first).toMatchObject({ ok: true, value: { parts: [{ amountCents: 109808, status: "pending" }, { amountCents: 40603, status: "succeeded" }] } });
+  expect(await balanceOf(db, policyId)).toBe(-109808);
+
+  const retry = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 109808, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  expect(retry).toMatchObject({ ok: true, value: { refundedCents: 109808, parts: [{ amountCents: 109808, status: "succeeded" }] } });
+  // Stripe saw two refunds, not three: the retry reused the lost one's key.
+  expect(fake.refunds).toHaveLength(2);
+  expect(await db.select().from(payments).where(eq(payments.direction, "out"))).toHaveLength(2);
+  expect(await balanceOf(db, policyId)).toBe(0);
+});
+
+test("a refund Stripe rejects is marked failed and can be tried again", async () => {
+  const { db, broker, policyId } = await paidDebrief();
+  await cancelPolicy(db, broker, { policyId, cancelOn: "2027-04-01", reason: "Business closed", expectedTotalCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  const fake = fakeGateway({ refundFailsOnce: "rejected" });
+  const first = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  expect(first).toMatchObject({ ok: true, value: { refundedCents: 40603, parts: [{ amountCents: 109808, status: "failed" }, { status: "succeeded" }] } });
+  const retry = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 109808, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  expect(retry).toMatchObject({ ok: true, value: { refundedCents: 109808 } });
+  expect(await balanceOf(db, policyId)).toBe(0);
+});
+
+test("a payment that lands after cancellation leaves a credit, which is refunded automatically", async () => {
+  const { db, broker } = await createTestDb();
+  const customerId = await addCustomer(db, broker);
+  const owner = ownerOf(broker, customerId);
+  const issued = await issuePolicy(db, broker, { customerId, startOn: "2026-10-01", endOn: "2027-10-01", addOns: [], idempotencyKey: crypto.randomUUID() }, { asOf: "2026-10-01" });
+  if (!issued.ok) throw new Error(issued.error.code);
+  const policyId = issued.value.policyId;
+  // The customer opens a $1,800 checkout page, then the broker cancels before they pay.
+  await startCheckout(db, fakeGateway().gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, { origin: "http://x" });
+  const [page] = await db.select().from(payments).where(eq(payments.policyId, policyId));
+  const c = await cancelPolicy(db, broker, { policyId, cancelOn: "2027-04-01", reason: "Business closed", expectedTotalCreditCents: 90247, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  expect(c).toMatchObject({ ok: true, value: { amountDueCents: 89753 } });
+
+  const fake = fakeGateway();
+  const refunded: string[] = [];
+  await handleStripeEvent(
+    db,
+    evt("checkout.session.completed", { id: page!.stripeCheckoutSessionId, payment_status: "paid", payment_intent: "pi_late", metadata: { paymentId: page!.id, policyId } }),
+    { asOf: "2026-11-24" },
+    { paymentReceived: async () => {}, refundSent: async (_p, id) => void refunded.push(id) },
+    fake.gateway,
+  );
+  expect(fake.refunds.map((r) => [r.paymentIntentId, r.amountCents])).toEqual([["pi_late", 90247]]);
+  expect(refunded).toHaveLength(1);
+  expect(await balanceOf(db, policyId)).toBe(0);
+});

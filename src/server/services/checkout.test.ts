@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import { payments } from "@/db/schema";
 import { fakeGateway } from "../stripe/fake-gateway";
 import { createTestDb } from "../test-db";
-import { startCheckout } from "./checkout";
+import { cancelPolicy } from "./cancellation";
+import { closeOpenCheckouts, startCheckout } from "./checkout";
 import { addCustomer, ownerOf } from "./fixtures";
 import { issuePolicy } from "./policies";
 
@@ -104,4 +105,21 @@ test("I3: a payment stuck without a checkout page (crash) is retried with the sa
   const r = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
   expect(r.ok).toBe(true);
   expect(fake.sessions.map((s) => [s.paymentId, s.idempotencyKey])).toEqual([[stuck!.id, `checkout:${stuck!.id}`]]);
+});
+
+test("cancelling closes the open payment page; the customer then pays the new amount on a new page", async () => {
+  const { db, broker, owner, policyId } = await setup();
+  const fake = fakeGateway();
+  await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  // GL $1,800 + Cyber $1,200 from Oct 1; cancelled from Apr 1: 183 unearned days → $902.47 + $601.64 credited.
+  const c = await cancelPolicy(db, broker, { policyId, cancelOn: "2027-04-01", reason: "Closed", expectedTotalCreditCents: 90247 + 60164, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-01" });
+  if (!c.ok) throw new Error(c.error.code);
+  await closeOpenCheckouts(db, fake.gateway, policyId);
+  expect(fake.expired).toEqual([fake.sessionsCreated[0]]);
+  const [old] = await db.select().from(payments).where(eq(payments.policyId, policyId));
+  expect(old).toMatchObject({ status: "failed", failureKind: "replaced", checkoutClosedAt: expect.any(Date) });
+
+  const again = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  expect(again.ok).toBe(true);
+  expect(fake.sessions.at(-1)!.amountCents).toBe(300000 - 90247 - 60164);
 });

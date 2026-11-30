@@ -20,11 +20,18 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
   const { pending, error, save } = useSave();
   if (creditCents <= 0) return null;
 
-  const refundPending = payments.some((p) => p.direction === "out" && p.status === "pending");
   const paid = payments.filter((p) => p.direction === "in" && p.status === "succeeded");
+  // A refund Stripe never answered (no re_ id): retrying resends it with the same key, so Stripe can't refund twice.
+  const unanswered = payments.filter((p) => p.direction === "out" && p.status === "pending" && !p.stripeRefundId);
+  const refundPending = unanswered.length === 0 && payments.some((p) => p.direction === "out" && p.status === "pending");
   const refunded = (id: string) =>
     payments.filter((r) => r.direction === "out" && r.refundsPaymentId === id && (r.status === "pending" || r.status === "succeeded")).reduce((s, r) => s + r.amountCents, 0);
-  const split = allocateRefund(creditCents, paid.map((p) => ({ paymentId: p.id, amountCents: p.amountCents, refundedCents: refunded(p.id), succeededAt: p.succeededAt ?? p.createdAt })));
+  const split =
+    unanswered.length > 0
+      ? { ok: true as const, value: unanswered.map((r) => ({ paymentId: r.refundsPaymentId ?? "", amountCents: r.amountCents })) }
+      : allocateRefund(creditCents, paid.map((p) => ({ paymentId: p.id, amountCents: p.amountCents, refundedCents: refunded(p.id), succeededAt: p.succeededAt ?? p.createdAt })));
+  const totalCents = split.ok ? split.value.reduce((s, p) => s + p.amountCents, 0) : creditCents;
+  const label = unanswered.length > 0 ? `Retry ${formatUSD(totalCents)} refund` : `Refund ${formatUSD(creditCents)}`;
 
   const confirm = () =>
     save(
@@ -39,13 +46,17 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)} disabled={refundPending}>
-        <RotateCcw /> {refundPending ? "Refund on its way" : `Refund ${formatUSD(creditCents)} credit`}
+        <RotateCcw /> {refundPending ? "Refund on its way" : unanswered.length > 0 ? label : `Refund ${formatUSD(creditCents)} credit`}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Refund the customer's credit</DialogTitle>
-            <DialogDescription>The customer paid more than they owe. This sends the credit back to how they paid, through Stripe (test mode).</DialogDescription>
+            <DialogDescription>
+              {unanswered.length > 0
+                ? "Stripe didn't confirm the last refund request. Sending it again is safe: Stripe recognises it and never refunds twice."
+                : "The customer paid more than they owe. This sends the credit back to how they paid, through Stripe (test mode)."}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 rounded-xl bg-muted p-4 text-sm">
             {split.ok ? (
@@ -56,7 +67,7 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
             ) : (
               <p className="text-destructive">{split.error.message}</p>
             )}
-            <PreviewLine label="Total refund" value={<Money cents={creditCents} />} strong />
+            <PreviewLine label="Total refund" value={<Money cents={totalCents} />} strong />
           </div>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -68,7 +79,7 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
               Not now
             </Button>
             <Button disabled={pending || !split.ok} onClick={confirm}>
-              {pending ? "Refunding…" : `Refund ${formatUSD(creditCents)}`}
+              {pending ? "Refunding…" : label}
             </Button>
           </DialogFooter>
         </DialogContent>

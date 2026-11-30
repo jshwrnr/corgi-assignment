@@ -60,8 +60,8 @@ test("withIdempotency runs once per key and returns the stored result", async ()
   const { db } = await createTestDb();
   let runs = 0;
   const run = async () => { runs++; return ok({ n: runs }); };
-  const a = await db.transaction((tx) => withIdempotency(tx, "11111111-1111-4111-8111-111111111111", "test", run));
-  const b = await db.transaction((tx) => withIdempotency(tx, "11111111-1111-4111-8111-111111111111", "test", run));
+  const a = await db.transaction((tx) => withIdempotency(tx, { key: "11111111-1111-4111-8111-111111111111", action: "test", scope: "u" }, run));
+  const b = await db.transaction((tx) => withIdempotency(tx, { key: "11111111-1111-4111-8111-111111111111", action: "test", scope: "u" }, run));
   expect(runs).toBe(1);
   expect(b).toEqual(a);
 });
@@ -69,8 +69,8 @@ test("withIdempotency runs once per key and returns the stored result", async ()
 test("a failed run releases the key", async () => {
   const { db } = await createTestDb();
   const key = "22222222-2222-4222-8222-222222222222";
-  const first = await db.transaction((tx) => withIdempotency(tx, key, "test", async () => err("nope", "failed")));
+  const first = await db.transaction((tx) => withIdempotency(tx, { key, action: "test", scope: "u" }, async () => err("nope", "failed")));
   expect(first.ok).toBe(false);
-  const second = await db.transaction((tx) => withIdempotency(tx, key, "test", async () => ok({ done: true })));
+  const second = await db.transaction((tx) => withIdempotency(tx, { key, action: "test", scope: "u" }, async () => ok({ done: true })));
   expect(second).toEqual({ ok: true, value: { done: true } });
 });

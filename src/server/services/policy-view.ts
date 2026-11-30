@@ -89,7 +89,7 @@ async function loadPolicyView(db: DbOrTx, policyId: string, allowed: (customer: 
       .from(policyEvents)
       .leftJoin(users, eq(users.id, policyEvents.actorUserId))
       .where(eq(policyEvents.policyId, policyId))
-      .orderBy(desc(policyEvents.createdAt)),
+      .orderBy(desc(policyEvents.seq)),
     db.select().from(payments).where(eq(payments.policyId, policyId)).orderBy(desc(payments.createdAt)),
   ]);
   if (!snapshot) return null;

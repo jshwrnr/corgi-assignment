@@ -37,7 +37,7 @@ export async function createOrganization(db: AppDb, actor: SessionUser, raw: z.i
     const brokerageId = actor.customerId && (await isCustomerMember(db, actor.userId, actor.customerId)) ? await brokerageOf(db, actor.customerId) : null;
     if (!brokerageId) return err("forbidden", "Open one of your businesses first.");
     return db.transaction((tx) =>
-      withIdempotency<OrganizationSummary>(tx, input.idempotencyKey, "create_business", async () => {
+      withIdempotency<OrganizationSummary>(tx, { key: input.idempotencyKey, action: "create_business", scope: actor.userId }, async () => {
         const [business] = await tx
           .insert(customers)
           .values({ organizationId: brokerageId, businessName: input.name, contactName: actor.name, email: actor.email })
@@ -49,7 +49,7 @@ export async function createOrganization(db: AppDb, actor: SessionUser, raw: z.i
   }
 
   return db.transaction((tx) =>
-    withIdempotency<OrganizationSummary>(tx, input.idempotencyKey, "create_organization", async () => {
+    withIdempotency<OrganizationSummary>(tx, { key: input.idempotencyKey, action: "create_organization", scope: actor.userId }, async () => {
       const [org] = await tx.insert(organizations).values({ name: input.name }).returning({ id: organizations.id, name: organizations.name });
       await tx.insert(organizationMembers).values({ organizationId: org!.id, userId: actor.userId });
       return ok(org!);

@@ -47,3 +47,15 @@ test("payments on the policy are listed newest first with their status", async (
   const v = await getPolicyView(db, broker, policyId);
   expect(v!.payments.map((p) => [p.status, p.failureReason])).toEqual([["processing", null], ["failed", "Your card was declined."]]);
 });
+
+test("history is newest first, even for events written in one transaction (same created_at)", async () => {
+  const { db, broker, policyId } = await setup();
+  const { postChange } = await import("../ledger/post");
+  await db.transaction(async (tx) => {
+    for (const type of ["payment_failed", "payment_succeeded", "refund_succeeded"] as const) {
+      await postChange(tx, { policyId, actorId: null, asOf: "2026-10-02", event: { type }, drafts: [] });
+    }
+  });
+  const v = await getPolicyView(db, broker, policyId);
+  expect(v!.events.map((e) => e.type)).toEqual(["refund_succeeded", "payment_succeeded", "payment_failed", "policy_issued"]);
+});

@@ -7,7 +7,8 @@ import { formatUSD } from "@/domain/money";
 import type { AppDb, Tx } from "../db-types";
 import { postChange } from "../ledger/post";
 import { organizationOfPolicy } from "./organization-of-policy";
-import { failRefund, succeedRefund } from "./refunds";
+import type { PaymentsGateway } from "../stripe/gateway";
+import { failRefund, refundCancelledPolicyCredit, succeedRefund } from "./refunds";
 
 /** The parts of a Stripe event we read. */
 export interface StripeEventLike {
@@ -87,7 +88,10 @@ async function fail(db: AppDb, paymentId: string, kind: FailureKind, reason: str
     if (!p || p.status === "succeeded" || p.status === "failed") return;
     if (kind === "expired") await tx.update(payments).set({ checkoutClosedAt: new Date() }).where(eq(payments.id, p.id));
     if (opts.onlyIfPending && p.status !== "pending") return;
-    await tx.update(payments).set({ status: "failed", failureKind: kind, failureReason: reason }).where(eq(payments.id, p.id));
+    // A payment that was processing was a bank debit whose Checkout page is already complete. However its failure
+    // arrives (the payment intent's event can beat the session's), it's a bank failure, not a retryable card decline.
+    const finalKind: FailureKind = p.status === "processing" && kind === "declined" ? "bank_failed" : kind;
+    await tx.update(payments).set({ status: "failed", failureKind: finalKind, failureReason: reason }).where(eq(payments.id, p.id));
     await postChange(tx, {
       policyId: p.policyId,
       actorId: null,
@@ -113,6 +117,8 @@ export async function handleStripeEvent(
   event: StripeEventLike,
   ctx: { asOf: CalendarDate },
   notify?: PaymentNotifications,
+  /** Used to refund money that arrives on an already-cancelled policy. Without it (seeding), no refund is sent. */
+  gateway?: PaymentsGateway,
 ): Promise<{ duplicate: boolean }> {
   const o = event.data.object;
   const paymentId = paymentIdOf(o);
@@ -130,17 +136,24 @@ export async function handleStripeEvent(
     eventRowId = existing.id;
   }
 
+  /** A payment was booked. If the policy was cancelled meanwhile, the money it leaves over goes straight back. */
+  const afterPayment = async (policyId: string) => {
+    await notify?.paymentReceived(policyId, paymentId!);
+    const refund = gateway ? await refundCancelledPolicyCredit(db, gateway, policyId, ctx.asOf) : null;
+    for (const part of refund?.parts ?? []) if (part.status === "succeeded") await notify?.refundSent(policyId, part.refundPaymentId);
+  };
+
   if (paymentId) {
     switch (event.type) {
       case "checkout.session.completed":
         if (o.payment_status === "paid") {
           const policyId = await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "card" }, ctx.asOf);
-          if (policyId) await notify?.paymentReceived(policyId, paymentId);
+          if (policyId) await afterPayment(policyId);
         } else await markProcessing(db, paymentId, str(o.payment_intent));
         break;
       case "checkout.session.async_payment_succeeded": {
         const policyId = await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "bank" }, ctx.asOf);
-        if (policyId) await notify?.paymentReceived(policyId, paymentId);
+        if (policyId) await afterPayment(policyId);
         break;
       }
       case "checkout.session.async_payment_failed":

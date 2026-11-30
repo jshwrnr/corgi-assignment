@@ -88,7 +88,10 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
 
       <section className="space-y-3 rounded-2xl bg-card p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-lg font-medium">Coverage</h2>
+          <div>
+            <h2 className="font-heading text-lg font-medium">Coverage</h2>
+            {snapshot.cancelledOn && <p className="text-sm text-muted-foreground">All coverage ended {formatDate(snapshot.cancelledOn)}, when the policy was cancelled. Charges below are what was billed; the ledger shows the credits.</p>}
+          </div>
           <AddEndorsementDialog snapshot={snapshot} asOf={asOf.date} />
         </div>
         <CoverageTable lines={snapshot.lines} current={view.lineCurrent} actions={(line) => <CoverageRowActions snapshot={snapshot} line={line} />} />

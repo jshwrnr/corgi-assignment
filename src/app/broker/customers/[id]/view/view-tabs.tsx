@@ -14,7 +14,7 @@ export function ViewTabs({ basePath }: { basePath: string }) {
     { label: "Documents", href: `${basePath}/documents` },
   ];
   return (
-    <nav className="flex gap-1 rounded-full bg-card p-1 text-sm">
+    <nav className="flex gap-1 overflow-x-auto rounded-full bg-card p-1 text-sm whitespace-nowrap">
       {tabs.map((t) => (
         <Link
           key={t.href}

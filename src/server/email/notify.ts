@@ -68,7 +68,8 @@ export function makeNotifier(db: AppDb, mailer: Mailer, deliverTo: string) {
           oldChargeCents: p.oldChargeCents,
           newChargeCents: p.newChargeCents,
           reason,
-          balanceAfterCents: balance(v),
+          // Same moment as the sentence above (the balance right after this correction).
+          balanceAfterCents: p.balanceAfterCents,
         });
       }),
 
@@ -90,7 +91,7 @@ export function makeNotifier(db: AppDb, mailer: Mailer, deliverTo: string) {
       ),
 
     paymentReceived: async (policyId: string, paymentId: string) => {
-      const [p] = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
+      const [p] = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1).catch(() => []);
       if (!p) return;
       await send(policyId, "payment_received", paymentId, (v, ctx) =>
         t.paymentReceived({
@@ -104,7 +105,7 @@ export function makeNotifier(db: AppDb, mailer: Mailer, deliverTo: string) {
     },
 
     refundSent: async (policyId: string, refundPaymentId: string) => {
-      const [r] = await db.select().from(payments).where(eq(payments.id, refundPaymentId)).limit(1);
+      const [r] = await db.select().from(payments).where(eq(payments.id, refundPaymentId)).limit(1).catch(() => []);
       if (!r) return;
       await send(policyId, "refund_sent", refundPaymentId, (_v, ctx) => t.refundSent({ ctx, amountCents: r.amountCents, reference: r.stripeRefundId ?? r.id }));
     },

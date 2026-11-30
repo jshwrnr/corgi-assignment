@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 /** The big "what do I owe and why" card. `compact` is the version on the Coverage page. */
 export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: PolicyView; readOnly?: boolean; compact?: boolean; billingHref?: string }) {
   const { balance } = view;
-  const breakdown = amountDueBreakdown(view.snapshot);
+  const breakdown = compact ? null : amountDueBreakdown(view.snapshot);
   const isCredit = balance.creditCents > 0;
   const amount = isCredit ? balance.creditCents : balance.amountDueCents;
   const title = isCredit ? "Your credit" : balance.amountDueCents > 0 ? "Amount due" : "You're all paid up";
@@ -40,11 +40,11 @@ export function AmountDueCard({ view, readOnly, compact, billingHref }: { view: 
           </Button>
         )}
       </div>
-      {!compact && (
+      {breakdown && (
         <div className="space-y-2 border-t pt-4 text-sm">
           <p className="font-medium">Why this amount</p>
-          {breakdown.lines.map((l) => (
-            <div key={l.label} className="flex items-start justify-between gap-4">
+          {breakdown.lines.map((l, i) => (
+            <div key={`${l.label}-${i}`} className="flex items-start justify-between gap-4">
               <div>
                 <p>{l.label}</p>
                 {l.detail && <p className="text-xs text-muted-foreground">{l.detail}</p>}

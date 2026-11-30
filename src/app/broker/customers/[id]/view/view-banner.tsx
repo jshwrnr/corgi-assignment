@@ -10,7 +10,7 @@ export function ViewBanner({ businessName, contactName, exitHrefs }: { businessN
   const policy = useSearchParams().get("policy");
   const exit = (policy && exitHrefs.byPolicy[policy]) || exitHrefs.default;
   return (
-    <div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-foreground px-5 py-3 text-sm text-background shadow-lg">
+    <div className="sticky top-2 z-10 max-sm:static flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-foreground px-5 py-3 text-sm text-background shadow-lg">
       <p className="flex items-center gap-2">
         <Eye className="size-4" />
         <span>

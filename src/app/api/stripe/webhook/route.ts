@@ -23,6 +23,10 @@ export async function POST(request: Request) {
   const { date } = await getAsOfDate();
   // Emails are queued and sent after Stripe gets its 200.
   const queued: (() => Promise<void>)[] = [];
+  // Registered first so queued emails still go out even if handling throws after a payment was booked.
+  after(async () => {
+    for (const send of queued) await send();
+  });
   const n = notifier();
   const result = await handleStripeEvent(
     db,
@@ -39,8 +43,6 @@ export async function POST(request: Request) {
         }
       : undefined,
   );
-  after(async () => {
-    for (const send of queued) await send();
-  });
+
   return Response.json({ received: true, duplicate: result.duplicate });
 }

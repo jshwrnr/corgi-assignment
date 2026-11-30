@@ -13,7 +13,8 @@ export function CheckoutReturn({ waiting }: { waiting: boolean }) {
   const checkout = useSearchParams().get("checkout");
 
   useEffect(() => {
-    if (!waiting) return;
+    // Only poll right after returning from Stripe, not on every visit with a pending row.
+    if (!waiting || checkout !== "success") return;
     let ticks = 0;
     const id = setInterval(() => {
       ticks += 1;
@@ -21,7 +22,7 @@ export function CheckoutReturn({ waiting }: { waiting: boolean }) {
       if (ticks >= 20) clearInterval(id);
     }, 3000);
     return () => clearInterval(id);
-  }, [waiting, router]);
+  }, [waiting, checkout, router]);
 
   if (checkout === "success") {
     return (

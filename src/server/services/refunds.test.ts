@@ -95,3 +95,13 @@ test("a pending refund blocks another, and its webhook books it exactly once", a
   expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.type, "refund"))).toHaveLength(1);
   expect(await balanceOf(db, policyId)).toBe(-credit + row!.amountCents);
 });
+
+test("a refund confirmed by webhook before its Stripe id was saved still records the re_ reference", async () => {
+  const { db, broker, policyId } = await paidDebrief();
+  await cancelPolicy(db, broker, { policyId, cancelOn: "2027-04-01", reason: "Business closed", expectedTotalCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  const [src] = await db.select().from(payments).where(and(eq(payments.direction, "in"), eq(payments.status, "succeeded")));
+  const [row] = await db.insert(payments).values({ policyId, direction: "out", amountCents: 1000, status: "pending", refundsPaymentId: src!.id }).returning();
+  await handleStripeEvent(db, evt("refund.created", { id: "re_early_1", status: "succeeded", metadata: { refundPaymentId: row!.id, policyId } }), { asOf: "2026-11-24" });
+  const entry = (await loadPolicySnapshot(db, policyId))!.entries.find((e) => e.paymentId === row!.id)!;
+  expect(entry.explanation.inputs.stripeRefundId).toBe("re_early_1");
+});

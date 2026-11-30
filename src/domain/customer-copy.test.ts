@@ -81,3 +81,8 @@ test("credit explanation depends on whether the policy is still active", () => {
   expect(creditNote("active")).toBe("You paid more than you owe. This credit goes toward future charges, or your broker can refund it to you.");
   expect(creditNote("cancelled")).toBe("Your policy is cancelled, so this credit is being refunded to you.");
 });
+
+test("event sentences never crash on a missing field", () => {
+  expect(() => describeEventForCustomer({ type: "endorsement_added", before: null, after: { coverageCode: "cyber" } })).not.toThrow();
+  expect(describeEventForCustomer({ type: "policy_cancelled", before: {}, after: {} })).toContain("—");
+});

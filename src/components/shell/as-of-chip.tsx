@@ -9,12 +9,12 @@ export function AsOfChip({ date, isOverride }: { date: CalendarDate; isOverride:
       <TooltipTrigger asChild>
         <span
           className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm",
+            "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm",
             isOverride ? "bg-primary/10 text-[#cc4a00]" : "bg-muted text-muted-foreground",
           )}
         >
           <CalendarClock className="size-4" />
-          As of {formatDate(date)}
+          <span className="hidden sm:inline">As of</span> {formatDate(date)}
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">

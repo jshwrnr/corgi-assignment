@@ -72,7 +72,7 @@ export async function refundCredit(
       const refund = await gateway.createRefund({ ...p, policyId: input.policyId, idempotencyKey: `refund:${p.refundPaymentId}` });
       await db.update(payments).set({ stripeRefundId: refund.id }).where(eq(payments.id, p.refundPaymentId));
       if (refund.status === "succeeded") {
-        await succeedRefund(db, p.refundPaymentId, ctx.asOf);
+        await succeedRefund(db, p.refundPaymentId, ctx.asOf, refund.id);
         parts.push({ ...p, status: "succeeded" });
       } else if (refund.status === "failed" || refund.status === "canceled") {
         await failRefund(db, p.refundPaymentId, `Stripe reported the refund as ${refund.status}.`);
@@ -90,17 +90,18 @@ export async function refundCredit(
 
 /** Books a refund into the ledger once Stripe says it succeeded. Safe to call repeatedly. */
 /** Returns the policy id when the refund was newly booked, null when it already was. */
-export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: CalendarDate): Promise<string | null> {
+export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: CalendarDate, stripeRefundId?: string | null): Promise<string | null> {
   return db.transaction(async (tx) => {
     const [r] = await tx.select().from(payments).where(and(eq(payments.id, refundPaymentId), eq(payments.direction, "out"))).limit(1).for("update");
     if (!r || r.status === "succeeded") return null;
     const [source] = r.refundsPaymentId ? await tx.select().from(payments).where(eq(payments.id, r.refundsPaymentId)).limit(1) : [];
-    await tx.update(payments).set({ status: "succeeded", succeededAt: new Date(), failureReason: null }).where(eq(payments.id, r.id));
+    const refundId = r.stripeRefundId ?? stripeRefundId ?? null;
+    await tx.update(payments).set({ status: "succeeded", succeededAt: new Date(), failureReason: null, stripeRefundId: refundId }).where(eq(payments.id, r.id));
     await postChange(tx, {
       policyId: r.policyId,
       actorId: null,
       asOf,
-      event: { type: "refund_succeeded", after: { refundPaymentId: r.id, amountCents: r.amountCents, stripeRefundId: r.stripeRefundId } },
+      event: { type: "refund_succeeded", after: { refundPaymentId: r.id, amountCents: r.amountCents, stripeRefundId: refundId } },
       drafts: [
         {
           type: "refund",
@@ -112,7 +113,7 @@ export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: Ca
             label: "Refund",
             text: `We refunded ${formatUSD(r.amountCents)} to the card or account you paid with, through Stripe.`,
             formula: "+(amount refunded)",
-            inputs: { amountCents: r.amountCents, stripeRefundId: r.stripeRefundId ?? "", refundedFromPaymentIntentId: source?.stripePaymentIntentId ?? "" },
+            inputs: { amountCents: r.amountCents, stripeRefundId: refundId ?? "", refundedFromPaymentIntentId: source?.stripePaymentIntentId ?? "" },
           },
         },
       ],

@@ -12,6 +12,7 @@ export const resendMailer: Mailer = {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": a.idempotencyKey },
       body: JSON.stringify({ from: FROM, to: [a.to], subject: a.subject, text: a.text, html: a.html }),
+      signal: AbortSignal.timeout(10_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok || !body.id) throw new Error(body.message ?? `Resend returned ${res.status}`);

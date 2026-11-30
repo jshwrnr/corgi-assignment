@@ -148,7 +148,7 @@ export async function handleStripeEvent(
       case "refund.created":
       case "refund.updated":
         if (o.status === "succeeded") {
-          const policyId = await succeedRefund(db, paymentId, ctx.asOf);
+          const policyId = await succeedRefund(db, paymentId, ctx.asOf, str(o.id));
           if (policyId) await notify?.refundSent(policyId, paymentId);
         }
         else if (o.status === "failed" || o.status === "canceled") await failRefund(db, paymentId, `Stripe reported the refund as ${o.status}.`);

@@ -35,6 +35,13 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
+const safeDate = (v: unknown) => {
+  try {
+    return formatDate(str(v));
+  } catch {
+    return "—";
+  }
+};
 const coverageName = (v: unknown) => (typeof v === "string" && v in COVERAGES ? COVERAGES[v as CoverageCode].name : "coverage");
 
 /** A plain-English sentence for the policyholder about something that happened to their policy. */
@@ -43,13 +50,13 @@ export function describeEventForCustomer(event: { type: string; before: unknown;
   const after = obj(event.after);
   switch (event.type) {
     case "policy_issued":
-      return `Your policy started ${formatDate(str(after.startOn))} and runs to ${formatDate(str(after.endOn))}. The premium is ${formatUSD(num(after.totalCents))}.`;
+      return `Your policy started ${safeDate(after.startOn)} and runs to ${safeDate(after.endOn)}. The premium is ${formatUSD(num(after.totalCents))}.`;
     case "endorsement_added":
-      return `We added ${coverageName(after.coverageCode)} to your policy from ${formatDate(str(after.effectiveOn))}. It costs ${formatUSD(num(after.chargeCents))} for the rest of the term.`;
+      return `We added ${coverageName(after.coverageCode)} to your policy from ${safeDate(after.effectiveOn)}. It costs ${formatUSD(num(after.chargeCents))} for the rest of the term.`;
     case "endorsement_voided":
       return `We removed ${coverageName(before.coverageCode)}, which was added by mistake. Its ${formatUSD(num(before.chargeCents))} charge was reversed.`;
     case "policy_cancelled": {
-      const lead = `Your policy was cancelled from ${formatDate(str(after.cancelOn))}.`;
+      const lead = `Your policy was cancelled from ${safeDate(after.cancelOn)}.`;
       const credit = formatUSD(num(after.totalCreditCents));
       const balance = num(after.balanceCents);
       if (balance > 0) return `${lead} ${credit} of unearned premium came off your bill, so ${formatUSD(balance)} is still due for the time you were covered.`;
@@ -61,10 +68,15 @@ export function describeEventForCustomer(event: { type: string; before: unknown;
       const oldOn = str(before.effectiveOn);
       const newOn = str(after.effectiveOn);
       const net = num(after.netCents);
-      const lead = `We corrected the start date of your ${coverageName(after.coverageCode)} from ${formatDate(oldOn)} to ${formatDate(newOn)}.`;
+      const lead = `We corrected the start date of your ${coverageName(after.coverageCode)} from ${safeDate(oldOn)} to ${safeDate(newOn)}.`;
       if (net === 0) return `${lead} Your balance didn't change.`;
-      const days = Math.abs(daysBetween(oldOn, newOn));
-      const because = `Because it started ${days} ${days === 1 ? "day" : "days"} ${compareDates(newOn, oldOn) < 0 ? "earlier" : "later"}`;
+      let days = 0;
+      try {
+        days = Math.abs(daysBetween(oldOn, newOn));
+      } catch {
+        return `${lead} ${net > 0 ? `This added ${formatUSD(net)} to your balance.` : `This took ${formatUSD(-net)} off your balance.`}`;
+      }
+      const because = `Because it started ${days} ${days === 1 ? "day" : "days"} ${newOn < oldOn ? "earlier" : "later"}`;
       return net > 0 ? `${lead} ${because}, this added ${formatUSD(net)} to your balance.` : `${lead} ${because}, this took ${formatUSD(-net)} off your balance.`;
     }
     default:

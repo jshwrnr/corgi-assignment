@@ -19,7 +19,7 @@ export function PaymentsList({ payments }: { payments: PaymentView[] }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Started</TableHead>
+              <TableHead>Recorded</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Amount</TableHead>

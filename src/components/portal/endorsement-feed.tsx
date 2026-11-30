@@ -35,7 +35,7 @@ export function EndorsementFeed({ view }: { view: PolicyView }) {
               </div>
               <p className="text-sm">{describeEventForCustomer(e)}</p>
               {e.reason && <p className="text-xs text-muted-foreground">Reason: “{e.reason}”</p>}
-              <p className="text-xs text-muted-foreground">{formatDate(e.effectiveOn)}</p>
+              <p className="text-xs text-muted-foreground">Changed on {formatDate(e.effectiveOn)}</p>
             </div>
           </li>
         );

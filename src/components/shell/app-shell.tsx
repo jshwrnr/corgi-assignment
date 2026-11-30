@@ -136,7 +136,7 @@ export function AppShell({ navKey, orgName, roleLabel, user, asOf, primaryAction
         <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <div className="mx-1 h-4 w-px bg-border" />
-          <Breadcrumb>
+          <Breadcrumb className="hidden sm:block">
             <BreadcrumbList>
               <BreadcrumbItem className="text-muted-foreground">Insurance</BreadcrumbItem>
               <BreadcrumbSeparator />
@@ -148,7 +148,7 @@ export function AppShell({ navKey, orgName, roleLabel, user, asOf, primaryAction
           <div className="ml-auto flex items-center gap-2">
             <AsOfChip date={asOf.date} isOverride={asOf.isOverride} />
             {primaryAction && (
-              <Button asChild size="lg">
+              <Button asChild size="lg" className="hidden sm:inline-flex">
                 <Link href={primaryAction.href}>{primaryAction.label}</Link>
               </Button>
             )}

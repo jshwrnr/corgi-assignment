@@ -1,94 +1,117 @@
 # Policyline
 
-Commercial insurance policy administration, built for the Corgi work trial (**Track 1 · Policy administration**). Brief: [`BRIEF.md`](BRIEF.md). Decision log: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Commercial insurance policy administration, built for the Corgi work trial — **Track 1 · Policy administration**. Brief: [`BRIEF.md`](BRIEF.md) · Decision log: [`docs/DECISIONS.md`](docs/DECISIONS.md) · Design: [`docs/superpowers/specs/2026-11-30-policy-admin-design.md`](docs/superpowers/specs/2026-11-30-policy-admin-design.md)
 
-**Live:** https://corgi-assignment-zeta.vercel.app · **Video:** _coming soon_
+**Live:** https://corgi-assignment-zeta.vercel.app · **Video:** _link in the submission_
 
 ## What it does
 
-Brokers issue commercial general liability policies, change coverage mid-term (endorsements), correct mistakes and cancel. Policyholders see their coverage, pay what's due and read a statement where every charge, payment and refund explains itself and links back to the action that caused it.
+A broker issues commercial general liability policies, adds coverage mid-term (endorsements), corrects mistakes and cancels with a pro-rata refund. The policyholder sees their coverage, pays through Stripe and reads a statement where every charge, payment and refund shows its calculation and links back to the action behind it. Both roles see the same numbers, computed from one append-only ledger.
 
 ## Try it in 2 minutes
 
 | Role | Email | Password |
 | --- | --- | --- |
 | Broker | `broker@policyline.test` | `demo-broker-2026` |
-| Policyholder | `owner@mapleandrye.test` | `demo-owner-2026` |
+| Policyholder (Maple & Rye Bakery) | `owner@mapleandrye.test` | `demo-owner-2026` |
 
-_The guided walkthrough of the debrief scenario will go here._
+Other seeded owners (same password): `owner@brightside.test` (card declined, $1,800 due), `owner@harborpoint.test` (cancelled and refunded).
+
+**The debrief scenario, ready to run.** The demo clock is set to **Nov 22, 2026**. Maple & Rye's policy (Oct 1, 2026 → Oct 1, 2027) was paid on Oct 1, and a Cyber add-on recorded from **Nov 1** was paid on Nov 1 — three weeks ago.
+
+1. Log in as the **broker** → Policies → **Maple & Rye** → Cyber add-on **⋯ → Fix effective date** → **Oct 25, 2026**, add a reason.
+   The dialog shows recorded vs corrected ($1,098.08 → $1,121.10), the **net change +$23.02**, and the exact sentence the customer will see. Try any other date: a later date shows a credit instead.
+2. Confirm. The ledger keeps the original charge (struck through), then the reversal and the new charge; History records who, when and why.
+3. **View as customer** (or log in as the policyholder) → Billing: amount due **$23.02**, "Why this amount", and a grouped "Start date corrected" entry. Every row opens to its formula and source. Pay it with test card `4242 4242 4242 4242`.
+4. If the date moved later, use **Refund credit** on the policy to send the credit back through Stripe.
+
+Settings → **Reset demo** puts everything back (the Integrations log is kept).
 
 ## How the money works
 
-- **Integer cents, half-up rounding once per ledger entry.**
-- **Append-only ledger.** Balances, amounts due and statements are computed from it. Nothing financial is edited or deleted.
-- **Daily proration:** `charge = round(annual × coveredDays / yearDays)`, where coverage runs from its effective date to the policy end (end date exclusive) and `yearDays` is the length of the year starting on the policy start date.
-- **Corrections** reverse the charge currently in force and post a new charge from the corrected date, so the original and the correction both stay visible.
-- **Overpayments** become an account credit that pays future charges; the broker can refund it.
-- **Cancellation** is pro-rata: the unearned part of each coverage is credited, and anything paid beyond what was earned is refunded through Stripe.
+- **Integer cents**, rounded half-up once per ledger entry, with integer arithmetic.
+- **Append-only ledger.** Balance, amount due, statements and "why this amount" are always computed from it. Nothing financial is updated or deleted.
+- **Daily proration:** `charge = round(annual × coveredDays ÷ yearDays)`. Coverage runs from its effective date to the policy end (end date exclusive); `yearDays` is the length of the year starting on the policy start date (365, or 366 across Feb 29), so a full term costs exactly the annual premium.
+- **Endorsements** are charged from their effective date to the end of the term.
+- **Corrections never edit history.** Fixing an effective date reverses the charge currently in force and posts a new charge from the corrected date, with the reason. It works earlier or later, and repeatedly (it always reverses the latest charge; a database index forbids reversing one charge twice).
+- **Overpayment becomes a credit** that pays future charges; the broker can refund it through Stripe.
+- **Cancellation is pro-rata:** each coverage's unearned days are credited; anything paid beyond the earned premium is refunded automatically through Stripe (short-rate is the documented alternative).
 
-Worked example (the debrief scenario): a policy runs Oct 1, 2026 → Oct 1, 2027 (365 days). Cyber ($1,200/yr) was recorded from Nov 1: $1,200 × 334/365 = **$1,098.08**, paid. Moving it a week earlier to Oct 25: $1,200 × 341/365 = **$1,121.10**, so the customer owes **$23.02** more. Moving it a week later instead (Nov 8) gives a **$23.01 credit**.
+**Worked example (the debrief).** Term Oct 1, 2026 → Oct 1, 2027 = 365 days. Cyber $1,200/yr from Nov 1: 334 days → $1,200 × 334 ÷ 365 = **$1,098.08**. Corrected to Oct 25: 341 days → **$1,121.10**. Net = $1,121.10 − $1,098.08 = **+$23.02**. Moved to Nov 8 instead: 327 days → $1,075.07 → **$23.01 credit**. (A week is 7 × $1,200 ÷ 365 ≈ $23.01; the 1¢ difference comes from rounding each charge separately, and the statement shows both charges so the net is self-evident.)
 
 ## How I made the complexity understandable
 
-_To be filled in as the UI lands._
+- **Preview before every money change.** Each broker action runs the same domain code in the browser and shows the exact entries it will post; the server re-plans and refuses if the numbers changed since ("stale preview").
+- **"What the customer will see."** The correction dialog shows the sentence the policyholder will read, aware of their balance ("you owe $23.02 more" vs "you have a $23.01 credit").
+- **Statements that explain themselves.** Every row expands to its calculation, formula and the action (and Stripe reference) behind it; corrections, removals and cancellations are grouped with their reason and net change; reversed charges stay visible, struck through.
+- **"Why this amount."** The amount due is broken into premium per coverage, credits, payments and refunds, always summing to the ledger balance.
+- **Plain language first.** Warm copy, tooltips for insurance terms, designed empty and error states, and the Corgi-style layout (shadcn inset sidebar, one orange accent).
 
 ## Architecture
 
-- `src/domain/` — every financial rule as pure, framework-free TypeScript (proration, endorsements, corrections, voids, cancellation, refund splitting, statements), with Vitest tests. Each function takes a policy snapshot and returns ledger-entry drafts plus a preview; it never touches the database.
-- `src/db/` — Drizzle schema and a Neon WebSocket-pool client (so a reversal and its new charge are written in one transaction).
-- `src/server/` — auth (signed session cookie), data access, server actions.
-- `src/app/` — `/login`, `/broker/*` (broker only), `/portal/*` (policyholder only).
+```
+src/domain/     pure TypeScript money rules (proration, endorsement, correction, void, cancellation,
+                refund split, statement, breakdown, customer sentences) — no framework, no DB
+src/server/     services (validate → lock policy row → load snapshot → domain plan → write ledger + event),
+                auth, Stripe gateway + webhook handler, Resend mailer + notifications, demo seeding
+src/app/        /login · /broker/* (broker only) · /portal/* (policyholder only) · /api/stripe/webhook
+src/db/         Drizzle schema + migrations (Neon Postgres)
+```
+
+Every ledger write runs in one transaction with `SELECT … FOR UPDATE` on the policy, is idempotent by key (double clicks post once), and carries the event that caused it. Services are tested against an in-memory Postgres (PGlite) with the real migrations; the domain has its own unit tests (160 tests in total).
 
 ## Integrations: live vs simulated
 
 | | Status |
 | --- | --- |
+| **Stripe** (test mode): Checkout payments (card + US bank account), signed webhooks, refunds | **Live** (sandbox) |
+| **Resend**: customer emails (issued, coverage added / corrected / removed, payment received, refund sent, cancelled) | **Live** (Resend's test sender; all mail goes to one demo inbox because customers are fictional — each email names its intended recipient) |
 | Neon Postgres | Live |
-| Stripe (test mode): Checkout payments (card + US bank account), signed webhooks, refunds | **Live** (sandbox) |
-| Resend: customer emails (policy issued, coverage added/corrected/removed, payment received, refund sent, cancelled) | **Live** (Resend test sender; all mail goes to one demo inbox because customers are fictional — each email names its intended recipient) |
-| Demo clock, seeded users and pricing | Simulated |
+| Demo clock, seeded customers and their seeded payments (`pi_seed_…`), price list | Simulated |
 
-Evidence: the broker's **Integrations** page lists every Stripe webhook and Resend send (with ids and payloads); the customer's **Documents** page shows each email.
+Evidence: the broker's **Integrations** page lists every Stripe webhook and Resend send with ids and payloads (seeded rows are labelled); the customer's **Documents** page shows each email. See [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 ## Decisions and trade-offs
 
-See [`docs/DECISIONS.md`](docs/DECISIONS.md).
+See [`docs/DECISIONS.md`](docs/DECISIONS.md). Highlights: append-only ledger with reversals; account credit (not automatic refund) for overpayment, following carrier "unapplied funds" practice; pro-rata cancellation; Stripe Checkout in USD; one shared demo with Reset.
 
 ## Assumptions
 
-- One product (commercial general liability) with a fixed price list.
-- Policy terms of up to 12 months; pay in full.
-- "Today" is US Eastern time.
+- One product (Commercial General Liability) with a fixed price list: General Liability $1,800/yr (required), Hired & Non-Owned Auto $420/yr, Cyber $1,200/yr, Increased Limits $600/yr. Limits and deductibles are shown but don't change the price.
+- Policy terms of up to 12 months (default 12); pay in full.
+- "Today" is US Eastern time; coverage dates are plain calendar dates.
+- Roles follow the brief (broker and policyholder), although Corgi itself sells direct.
 
 ## Edge cases handled
 
-- Correcting the same endorsement more than once (always reverses the latest charge).
-- Moving a date earlier (more owed) or later (credit).
-- Cancelling before an endorsement started (its full charge is credited).
-- Cancelling with unpaid premium (earned premium stays due).
-- Leap-year terms, short terms, 1-day policies.
-- Dates are time-zone-safe (tests run under several `TZ` values).
+- Correcting the same endorsement repeatedly (always reverses the latest charge) and in either direction.
+- Corrections after payment (amount due or credit), voiding coverage added by mistake, re-adding it later.
+- Cancelling before an endorsement started (its full charge is credited); cancelling with unpaid premium (earned premium stays due).
+- Leap-year and short terms; 1-day policies; time-zone-safe dates (tests run under several `TZ`s).
+- Two brokers changing the same policy (row lock + stale-preview check); double-clicks (idempotency keys).
+- Stripe: duplicate and out-of-order webhooks, a crash mid-webhook (reprocessed on retry), declined cards, abandoned or outdated checkout pages (closed before a new one opens — no double payment), refunds split across payments.
+- Emails never block or fail an action; a failed send is logged.
 
 ## What I'd build next
 
-- Installments / payment plans.
-- Fixing a wrong policy start date (cancel and rewrite).
-- Short-rate cancellation as a configurable rule.
-- Renewals, claims, broker commissions.
+1. Installments / payment plans.
+2. Fixing a wrong policy start date (cancel and rewrite as one flow).
+3. Short-rate cancellation as a configurable rule; minimum earned premium.
+4. Renewals, claims, broker commissions.
+5. Per-reviewer demo workspaces instead of one shared demo.
 
 ## Running locally
 
 ```bash
-cp .env.example .env.local   # fill in DATABASE_URL, DATABASE_URL_UNPOOLED, SESSION_SECRET
+cp .env.example .env.local   # DATABASE_URL, DATABASE_URL_UNPOOLED, SESSION_SECRET, Stripe and Resend test keys
 npm install
 npm run db:migrate
-npm run db:seed
+npm run db:seed              # broker + three demo businesses
 npm run dev
 npm test
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,payment_intent.payment_failed,refund.created,refund.updated --forward-to localhost:3000/api/stripe/webhook
 ```
-
-The Neon project was linked with `neon init`, which wrote the database URLs to `.env.local`.
 
 ## How I used AI
 
-_To be filled in at the end._
+I built this with Claude Code as a pair: we agreed the design and every money rule up front (`docs/superpowers/specs/`), wrote a plan per milestone (`docs/superpowers/plans/`), and implemented test-first. After each milestone an independent AI reviewer read the whole diff; its findings (for example a webhook retry that could lose a payment, and a reused checkout page that could charge an outdated amount) were fixed with a failing test first. I made the product decisions (overpayment handling, which corrections to support, term length, what to leave out), checked the numbers by hand, and ran every flow against Stripe and Resend in test mode.

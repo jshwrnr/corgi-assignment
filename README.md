@@ -58,7 +58,7 @@ src/app/        /login · /broker/* (broker only) · /portal/* (policyholder onl
 src/db/         Drizzle schema + migrations (Neon Postgres)
 ```
 
-Every ledger write runs in one transaction with `SELECT … FOR UPDATE` on the policy, is idempotent by key (double clicks post once), and carries the event that caused it. Services are tested against an in-memory Postgres (PGlite) with the real migrations; the domain has its own unit tests (160 tests in total).
+Every ledger write runs in one transaction with `SELECT … FOR UPDATE` on the policy, is idempotent by key (double clicks post once), and carries the event that caused it. Services are tested against an in-memory Postgres (PGlite) with the real migrations; the domain has its own unit tests (164 tests in total).
 
 ## Integrations: live vs simulated
 

@@ -1,8 +1,12 @@
-import { BillingBody } from "@/components/portal/pages";
+import { redirect } from "next/navigation";
+import { BillingListBody } from "@/components/portal/pages";
+import { singlePolicyRedirect } from "@/components/portal/pick-policy";
 import { loadPortalForBroker } from "@/server/broker-portal-page";
 
-export default async function ModalBillingBody({ params, searchParams }: PageProps<"/broker/customers/[id]/view/billing">) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+export default async function ModalBillingBody({ params }: PageProps<"/broker/customers/[id]/view/billing">) {
+  const { id } = await params;
   const portal = await loadPortalForBroker(id);
-  return <BillingBody portal={portal} policyParam={sp.policy} basePath={`/broker/customers/${id}/view`} readOnly replaceNav />;
+  const single = singlePolicyRedirect(portal, `/broker/customers/${id}/view/billing`);
+  if (single) redirect(single);
+  return <BillingListBody portal={portal} basePath={`/broker/customers/${id}/view`} readOnly replaceNav />;
 }

@@ -10,5 +10,5 @@ export const metadata: Metadata = { title: "View as customer" };
 export default async function ViewDocuments({ params }: PageProps<"/broker/customers/[id]/view/documents">) {
   const { id } = await params;
   const [user, portal] = await Promise.all([requireUser("broker"), loadPortalForBroker(id)]);
-  return <DocumentsBody emails={await listCustomerEmails(db, user, portal.customer.id)} />;
+  return <DocumentsBody emails={await listCustomerEmails(db, user, portal.customer.id)} basePath={`/broker/customers/${id}/view`} />;
 }

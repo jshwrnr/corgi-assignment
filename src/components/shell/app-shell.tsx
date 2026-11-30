@@ -32,6 +32,7 @@ import {
 import type { CalendarDate } from "@/domain/dates";
 import { logoutAction } from "@/server/auth/actions";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { AsOfChip } from "./as-of-chip";
 import { NAVS, type NavKey } from "./nav";
 
@@ -41,6 +42,8 @@ export interface AppShellProps {
   roleLabel: string;
   user: { name: string; email: string };
   asOf: { date: CalendarDate; isOverride: boolean };
+  /** Shown in the header next to the sidebar toggle on sub-pages (e.g. Billing › PL-2026-…). */
+  breadcrumbs?: ReactNode;
   children: ReactNode;
 }
 
@@ -110,7 +113,7 @@ function NavUser({ user }: { user: AppShellProps["user"] }) {
   );
 }
 
-export function AppShell({ navKey, orgName, roleLabel, user, asOf, children }: AppShellProps) {
+export function AppShell({ navKey, orgName, roleLabel, user, asOf, breadcrumbs, children }: AppShellProps) {
   const pathname = usePathname();
   const nav = NAVS[navKey];
   const current = nav.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
@@ -163,6 +166,11 @@ export function AppShell({ navKey, orgName, roleLabel, user, asOf, children }: A
       <SidebarInset className="min-h-0 overflow-hidden bg-background">
         <header className="flex h-16 shrink-0 items-center gap-2 px-4">
           <SidebarTrigger className="-ml-1" />
+          {/* A parallel-route slot is always an element, even when its page renders nothing: only show the divider when a breadcrumb is there. */}
+          <div className="hidden min-w-0 items-center has-[nav]:flex">
+            <Separator orientation="vertical" className="mr-3 data-[orientation=vertical]:h-4" />
+            {breadcrumbs}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             <AsOfChip date={asOf.date} isOverride={asOf.isOverride} canChange={navKey === "broker"} />
           </div>

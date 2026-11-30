@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
+/** Sections of the customer's portal; a tab stays highlighted on its policy sub-pages (`/coverage/[policyId]`). */
 export function ViewTabs({ basePath, replace }: { basePath: string; replace?: boolean }) {
   const pathname = usePathname();
-  const policy = useSearchParams().get("policy");
   const tabs = [
     { label: "Coverage", href: `${basePath}/coverage` },
     { label: "Billing", href: `${basePath}/billing` },
@@ -18,9 +18,9 @@ export function ViewTabs({ basePath, replace }: { basePath: string; replace?: bo
       {tabs.map((t) => (
         <Link
           key={t.href}
-          href={policy ? `${t.href}?policy=${policy}` : t.href}
+          href={t.href}
           replace={replace}
-          className={cn("rounded-full px-4 py-1.5", pathname === t.href ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+          className={cn("rounded-full px-4 py-1.5", pathname === t.href || pathname.startsWith(`${t.href}/`) ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
         >
           {t.label}
         </Link>

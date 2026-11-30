@@ -15,6 +15,7 @@ export interface SentEmail {
   intendedTo: string | null;
   deliveredTo: string | null;
   sentAt: string;
+  policyId: string;
   policyNumber: string | null;
 }
 
@@ -22,12 +23,12 @@ export interface SentEmail {
 export async function listCustomerEmails(db: DbOrTx, viewer: SessionUser, customerId: string): Promise<SentEmail[]> {
   if (viewer.role === "owner" && viewer.customerId !== customerId) return [];
   const rows = await db
-    .select({ e: integrationEvents, policyNumber: policies.policyNumber })
+    .select({ e: integrationEvents, policyId: policies.id, policyNumber: policies.policyNumber })
     .from(integrationEvents)
     .innerJoin(policies, eq(policies.id, integrationEvents.policyId))
     .where(and(eq(policies.customerId, customerId), eq(integrationEvents.provider, "resend"), eq(integrationEvents.type, "email.sent")))
     .orderBy(desc(integrationEvents.receivedAt));
-  return rows.map(({ e, policyNumber }) => {
+  return rows.map(({ e, policyId, policyNumber }) => {
     const p = (e.payload ?? {}) as Obj;
     return {
       id: e.id,
@@ -38,6 +39,7 @@ export async function listCustomerEmails(db: DbOrTx, viewer: SessionUser, custom
       intendedTo: s(p.intendedTo),
       deliveredTo: s(p.deliveredTo),
       sentAt: e.receivedAt.toISOString(),
+      policyId,
       policyNumber,
     };
   });

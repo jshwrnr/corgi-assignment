@@ -11,3 +11,19 @@ export function exitHrefFor(portal: CustomerPortal, policyParam: string | string
   const policy = pickPolicy(portal, policyParam);
   return policy ? `/broker/policies/${policy.snapshot.id}` : "/broker/customers";
 }
+
+/** The policy behind a `/coverage/[policyId]` or `/billing/[policyId]` page, or null if it isn't this customer's. */
+export function findPolicy(portal: CustomerPortal, policyId: string) {
+  return portal.policies.find((p) => p.snapshot.id === policyId) ?? null;
+}
+
+/**
+ * With exactly one policy, Coverage and Billing *are* that policy's page: where the section's list
+ * (`/coverage`, `/billing`) should send the customer, else null. Keeps Stripe's `?checkout=` status.
+ */
+export function singlePolicyRedirect(portal: CustomerPortal, sectionHref: string, checkout?: string | string[]) {
+  const [only, ...rest] = portal.policies;
+  if (!only || rest.length > 0) return null;
+  const query = typeof checkout === "string" ? `?checkout=${encodeURIComponent(checkout)}` : "";
+  return `${sectionHref}/${only.snapshot.id}${query}`;
+}

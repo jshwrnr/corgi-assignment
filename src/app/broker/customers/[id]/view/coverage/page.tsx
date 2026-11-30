@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import { CoverageBody } from "@/components/portal/pages";
+import { redirect } from "next/navigation";
+import { CoverageListBody } from "@/components/portal/pages";
+import { singlePolicyRedirect } from "@/components/portal/pick-policy";
 import { loadPortalForBroker } from "@/server/broker-portal-page";
 
 export const metadata: Metadata = { title: "View as customer" };
 
-export default async function ViewCoverage({ params, searchParams }: PageProps<"/broker/customers/[id]/view/coverage">) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
+export default async function ViewCoverage({ params }: PageProps<"/broker/customers/[id]/view/coverage">) {
+  const { id } = await params;
   const portal = await loadPortalForBroker(id);
-  return <CoverageBody portal={portal} policyParam={sp.policy} basePath={`/broker/customers/${id}/view`} readOnly />;
+  const single = singlePolicyRedirect(portal, `/broker/customers/${id}/view/coverage`);
+  if (single) redirect(single);
+  return <CoverageListBody portal={portal} basePath={`/broker/customers/${id}/view`} />;
 }

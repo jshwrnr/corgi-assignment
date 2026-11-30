@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { CustomerPortal } from "@/server/services/portal";
-import { exitHrefFor, pickPolicy } from "./pick-policy";
+import { exitHrefFor, findPolicy, pickPolicy, singlePolicyRedirect } from "./pick-policy";
 
 const view = (id: string) => ({ snapshot: { id } }) as CustomerPortal["policies"][number];
 const portal = (ids: string[]): CustomerPortal => ({ customer: { id: "c1", businessName: "B", contactName: "C", email: "e" }, policies: ids.map(view) });
@@ -15,4 +15,16 @@ test("Exit returns the broker to the policy, or the customers list when there is
   expect(exitHrefFor(portal(["new", "old"]), "old")).toBe("/broker/policies/old");
   expect(exitHrefFor(portal(["new"]), undefined)).toBe("/broker/policies/new");
   expect(exitHrefFor(portal([]), undefined)).toBe("/broker/customers");
+});
+
+test("Billing goes straight to the policy when there is exactly one, keeping the Stripe return status", () => {
+  expect(singlePolicyRedirect(portal(["only"]), "/portal/billing")).toBe("/portal/billing/only");
+  expect(singlePolicyRedirect(portal(["only"]), "/portal/billing", "success")).toBe("/portal/billing/only?checkout=success");
+  expect(singlePolicyRedirect(portal(["a", "b"]), "/portal/billing")).toBeNull();
+  expect(singlePolicyRedirect(portal([]), "/portal/billing")).toBeNull();
+});
+
+test("findPolicy only finds this customer's policies", () => {
+  expect(findPolicy(portal(["a", "b"]), "b")!.snapshot.id).toBe("b");
+  expect(findPolicy(portal(["a"]), "someone-elses")).toBeNull();
 });

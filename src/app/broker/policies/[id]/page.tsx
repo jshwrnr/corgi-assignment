@@ -53,7 +53,7 @@ export default async function PolicyPage({ params }: PageProps<"/broker/policies
           <div className="order-last ml-auto flex flex-wrap gap-2">
             <RefundCreditDialog policyId={snapshot.id} creditCents={balance.creditCents} payments={view.payments} />
             <Button asChild variant="surface">
-              <Link href={`/broker/customers/${view.customer.id}/view/billing?policy=${snapshot.id}`}>
+              <Link href={`/broker/customers/${view.customer.id}/view/billing/${snapshot.id}`}>
                 <Eye /> View as customer
               </Link>
             </Button>

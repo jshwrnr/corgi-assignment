@@ -61,7 +61,7 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
               {serverError}
             </p>
           )}
-          <Button type="submit" disabled={pending} className="w-full">
+          <Button type="submit" size="lg" disabled={pending} className="w-full">
             {pending ? "Logging in…" : "Log in"}
           </Button>
         </FieldGroup>
@@ -72,7 +72,7 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
         or
         <span className="h-px flex-1 bg-border" />
       </div>
-      <Button type="button" variant="surface" className="mt-6 w-full" onClick={() => setDemoOpen(true)}>
+      <Button type="button" variant="surface" size="lg" className="mt-6 w-full" onClick={() => setDemoOpen(true)}>
         Choose demo account
       </Button>
 

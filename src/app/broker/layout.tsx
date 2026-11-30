@@ -7,7 +7,7 @@ export default async function BrokerLayout({ children }: LayoutProps<"/broker">)
   const user = await requireUser("broker");
   const asOf = await getAsOfDate();
   return (
-    <AppShell navKey="broker" orgName={BROKERAGE_NAME} roleLabel="Broker" user={user} asOf={asOf}>
+    <AppShell navKey="broker" orgName={BROKERAGE_NAME} roleLabel="Broker" user={user} asOf={asOf} primaryAction={{ label: "New policy", href: "/broker/policies/new" }}>
       {children}
     </AppShell>
   );

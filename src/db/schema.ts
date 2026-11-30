@@ -107,11 +107,17 @@ export const payments = pgTable(
     direction: paymentDirection("direction").notNull(),
     amountCents: integer("amount_cents").notNull(),
     status: paymentStatus("status").notNull().default("pending"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
+    stripeCheckoutUrl: text("stripe_checkout_url"),
     stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
     stripeRefundId: text("stripe_refund_id").unique(),
     /** For refunds (direction "out"): the incoming payment this refund returns money from. */
     refundsPaymentId: uuid("refunds_payment_id").references((): AnyPgColumn => payments.id),
     failureReason: text("failure_reason"),
+    /** Why it failed: declined (card; Checkout stays open) | bank_failed | expired | replaced | error. */
+    failureKind: text("failure_kind"),
+    /** Set once the Stripe Checkout page can no longer be paid (expired by Stripe or closed by us). */
+    checkoutClosedAt: timestamp("checkout_closed_at", { withTimezone: true }),
     succeededAt: timestamp("succeeded_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -131,7 +137,8 @@ export const ledgerEntries = pgTable(
     policyEventId: uuid("policy_event_id").references(() => policyEvents.id),
     paymentId: uuid("payment_id").references(() => payments.id),
     effectiveOn: calendarDate("effective_on").notNull(),
-    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    // No ON DELETE action: ledger rows are never modified, so users with entries can't be deleted.
+    createdBy: uuid("created_by").references(() => users.id),
     explanation: jsonb("explanation").$type<Explanation>().notNull(),
     createdAt: createdAt(),
     /** Insertion order. Rows from one transaction share created_at; seq keeps reversal-before-charge. */
@@ -141,6 +148,8 @@ export const ledgerEntries = pgTable(
     index("ledger_entries_policy_idx").on(t.policyId),
     // A charge can be reversed at most once (spec §5.6: never reverse the original twice).
     uniqueIndex("ledger_entries_reversed_once").on(t.reversesEntryId).where(sql`${t.reversesEntryId} is not null`),
+    // A payment or refund is booked into the ledger at most once, however many webhooks arrive.
+    uniqueIndex("ledger_entries_one_per_payment").on(t.paymentId).where(sql`${t.paymentId} is not null`),
   ],
 );
 

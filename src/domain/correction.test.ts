@@ -69,3 +69,9 @@ test("the base General Liability line can't be date-corrected (wrong start date 
   expect(planEffectiveDateCorrection(debriefPolicy(), { coverageLineId: "ln_gl", newEffectiveOn: "2027-01-01" }))
     .toMatchObject({ ok: false, error: { code: "cannot_correct_base" } });
 });
+
+test("a charge without its effective date in the explanation is a programmer error", () => {
+  const p = debriefPolicy();
+  const broken = { ...p, entries: p.entries.map((e) => (e.id === "e_cy" ? { ...e, explanation: { ...e.explanation, inputs: {} } } : e)) };
+  expect(() => planEffectiveDateCorrection(broken, { coverageLineId: "ln_cy", newEffectiveOn: "2026-10-25" })).toThrow();
+});

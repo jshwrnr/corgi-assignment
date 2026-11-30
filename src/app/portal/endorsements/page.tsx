@@ -1,19 +1,10 @@
-import { Signature } from "lucide-react";
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/empty-state";
-import { PageTitle } from "@/components/page-title";
+import { EndorsementsBody } from "@/components/portal/pages";
+import { loadOwnPortal } from "@/server/portal-page";
 
 export const metadata: Metadata = { title: "Endorsements" };
 
-export default function Page() {
-  return (
-    <>
-      <PageTitle lead="Your" highlight="Coverage changes." />
-      <EmptyState
-        icon={Signature}
-        title="No changes yet."
-        description="An endorsement changes your policy partway through its term, like adding cyber coverage. Changes your broker makes show up here."
-      />
-    </>
-  );
+export default async function EndorsementsPage({ searchParams }: PageProps<"/portal/endorsements">) {
+  const [portal, params] = await Promise.all([loadOwnPortal(), searchParams]);
+  return <EndorsementsBody portal={portal} policyParam={params.policy} basePath="/portal" />;
 }

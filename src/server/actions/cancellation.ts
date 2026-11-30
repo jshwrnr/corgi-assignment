@@ -1,0 +1,35 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { notifier } from "../email";
+import { db } from "@/db";
+import { requireUser } from "../auth/current-user";
+import { cancelPolicy } from "../services/cancellation";
+import { refundCredit } from "../services/refunds";
+import { withSeedSupport } from "../stripe/seed-gateway";
+import { stripeGateway } from "../stripe/stripe-gateway";
+import { getAsOfDate } from "../settings";
+
+export async function cancelPolicyAction(input: Parameters<typeof cancelPolicy>[2]) {
+  const user = await requireUser("broker");
+  const { date } = await getAsOfDate();
+  const result = await cancelPolicy(db, user, input, { asOf: date });
+  // Spec §5.8: whatever was paid beyond the earned premium goes back through Stripe straight away.
+  let refund: Awaited<ReturnType<typeof refundCredit>> | null = null;
+  if (result.ok && result.value.refundDueCents > 0) {
+    refund = await refundCredit(db, withSeedSupport(stripeGateway), user, { policyId: input.policyId, expectedCreditCents: result.value.refundDueCents, idempotencyKey: crypto.randomUUID() }, { asOf: date });
+  }
+  if (result.ok) {
+    const preview = result.value;
+    const sentRefunds = refund?.ok ? refund.value.parts.filter((p) => p.status === "succeeded").map((p) => p.refundPaymentId) : [];
+    after(async () => {
+      const n = notifier();
+      await n?.policyCancelled(input.policyId, input.cancelOn, preview);
+      for (const id of sentRefunds) await n?.refundSent(input.policyId, id);
+    });
+    revalidatePath(`/broker/policies/${input.policyId}`);
+    revalidatePath("/broker/policies");
+  }
+  return result.ok ? { ...result, refund } : result;
+}

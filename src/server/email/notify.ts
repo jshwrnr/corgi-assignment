@@ -45,16 +45,17 @@ export function makeNotifier(db: AppDb, mailer: Mailer, deliverTo: string) {
         return t.policyIssued({ ctx, startOn: v.snapshot.startOn, endOn: v.snapshot.endOn, lines, totalCents: lines.reduce((s, l) => s + l.cents, 0) });
       }),
 
-    endorsementAdded: (policyId: string, lineId: string) =>
-      send(policyId, "endorsement_added", lineId, (v, ctx) => {
+    endorsementAdded: (policyId: string, lineId: string, key: string = lineId) =>
+      send(policyId, "endorsement_added", key, (v, ctx) => {
         const line = v.snapshot.lines.find((l) => l.id === lineId);
         const charge = chargeInForce(v.snapshot, lineId);
         if (!line || !charge) return null;
         return t.endorsementAdded({ ctx, coverageName: COVERAGES[line.coverageCode].name, effectiveOn: line.effectiveOn, chargeCents: charge.amountCents, calc: charge.explanation.text, balanceAfterCents: balance(v) });
       }),
 
-    endorsementCorrected: (policyId: string, lineId: string, p: CorrectionPreview, reason: string) =>
-      send(policyId, "endorsement_corrected", `${lineId}:${p.newEffectiveOn}:${p.balanceAfterCents}`, (v, ctx) => {
+    /** `key` is the action's own idempotency key, so every correction is its own email (dates can repeat in a debrief). */
+    endorsementCorrected: (policyId: string, lineId: string, p: CorrectionPreview, reason: string, key: string) =>
+      send(policyId, "endorsement_corrected", key, (v, ctx) => {
         const line = v.snapshot.lines.find((l) => l.id === lineId);
         if (!line) return null;
         const name = COVERAGES[line.coverageCode].name;
@@ -71,8 +72,8 @@ export function makeNotifier(db: AppDb, mailer: Mailer, deliverTo: string) {
         });
       }),
 
-    endorsementVoided: (policyId: string, lineId: string, reversedCents: number, reason: string) =>
-      send(policyId, "endorsement_voided", lineId, (v, ctx) => {
+    endorsementVoided: (policyId: string, lineId: string, reversedCents: number, reason: string, key: string = lineId) =>
+      send(policyId, "endorsement_voided", key, (v, ctx) => {
         const line = v.snapshot.lines.find((l) => l.id === lineId);
         if (!line) return null;
         return t.endorsementRemoved({ ctx, coverageName: COVERAGES[line.coverageCode].name, reversedCents, reason, balanceAfterCents: balance(v) });

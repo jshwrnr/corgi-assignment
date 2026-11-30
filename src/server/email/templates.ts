@@ -39,7 +39,7 @@ function render(ctx: EmailContext, subject: string, blocks: Block[]): Email {
 ${blocks
   .map((b) =>
     "p" in b
-      ? `<p>${esc(b.p)}</p>`
+      ? `<p>${esc(b.p).replace(/\n/g, "<br>")}</p>`
       : `<table style="width:100%;border-collapse:collapse;margin:8px 0">${b.rows
           .map(
             (r) =>

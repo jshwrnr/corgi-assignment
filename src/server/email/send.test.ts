@@ -28,3 +28,12 @@ test("a failed send never throws and is logged with the reason", async () => {
   const [row] = await db.select().from(integrationEvents).where(eq(integrationEvents.type, "email.failed"));
   expect(row!.payload).toMatchObject({ kind: "payment_received", error: "Invalid API key" });
 });
+
+test("error messages never reveal email addresses", async () => {
+  const { db } = await createTestDb();
+  const mailer = fakeMailer({ fail: "You can only send testing emails to your own email address (someone.private@gmail.com)." });
+  const r = await sendLogged(db, mailer.mailer, { policyId: null, kind: "policy_issued", intendedTo: "a@b.test", deliverTo: "x@y.com", email, idempotencyKey: "k3" });
+  expect(r.sent).toBe(false);
+  const [row] = await db.select().from(integrationEvents).where(eq(integrationEvents.type, "email.failed"));
+  expect(JSON.stringify(row!.payload)).not.toContain("someone.private@gmail.com");
+});

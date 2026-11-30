@@ -1,4 +1,5 @@
 import { integrationEvents } from "@/db/schema";
+import { redactEmails } from "@/lib/redact";
 import type { DbOrTx } from "../db-types";
 import type { Email } from "./templates";
 import type { Mailer } from "./mailer";
@@ -28,7 +29,7 @@ export async function sendLogged(
       .onConflictDoNothing();
     return { sent: true, messageId: id };
   } catch (e) {
-    const error = e instanceof Error ? e.message : "unknown error";
+    const error = redactEmails(e instanceof Error ? e.message : "unknown error");
     try {
       await db.insert(integrationEvents).values({ provider: "resend", eventId: `failed:${crypto.randomUUID()}`, type: "email.failed", payload: { ...base, error }, policyId: a.policyId });
     } catch {

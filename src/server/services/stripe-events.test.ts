@@ -119,3 +119,11 @@ test("I4: a late 'processing' can't revive a bank payment that failed or an expi
   await handleStripeEvent(b.db, evt("checkout.session.completed", b.session({ payment_status: "unpaid" })), ctx);
   expect((await status(b.db, b.paymentId)).status).toBe("processing");
 });
+
+test("emails typed into Stripe Checkout are redacted before the event is stored", async () => {
+  const { db, session } = await pendingPayment();
+  await handleStripeEvent(db, evt("checkout.session.completed", session({ payment_status: "paid", customer_details: { email: "real.person@gmail.com", name: "Ava" } })), ctx);
+  const [row] = await db.select().from(integrationEvents);
+  expect(JSON.stringify(row!.payload)).not.toContain("real.person@gmail.com");
+  expect(JSON.stringify(row!.payload)).toContain("<redacted email>");
+});

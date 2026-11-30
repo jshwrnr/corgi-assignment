@@ -24,7 +24,7 @@ export async function addEndorsementAction(input: Parameters<typeof addEndorseme
   const result = await addEndorsement(db, user, input, ctx);
   if (result.ok) {
     const lineId = result.value.lineId;
-    after(() => notifier()?.endorsementAdded(input.policyId, lineId));
+    after(() => notifier()?.endorsementAdded(input.policyId, lineId, input.idempotencyKey));
     refresh(input.policyId);
   }
   return result;
@@ -35,7 +35,7 @@ export async function correctEffectiveDateAction(input: Parameters<typeof correc
   const result = await correctEffectiveDate(db, user, input, ctx);
   if (result.ok) {
     const preview = result.value;
-    after(() => notifier()?.endorsementCorrected(input.policyId, input.coverageLineId, preview, input.reason));
+    after(() => notifier()?.endorsementCorrected(input.policyId, input.coverageLineId, preview, input.reason, input.idempotencyKey));
     refresh(input.policyId);
   }
   return result;
@@ -46,7 +46,7 @@ export async function voidEndorsementAction(input: Parameters<typeof voidEndorse
   const result = await voidEndorsement(db, user, input, ctx);
   if (result.ok) {
     const reversed = result.value.reversedChargeCents;
-    after(() => notifier()?.endorsementVoided(input.policyId, input.coverageLineId, reversed, input.reason));
+    after(() => notifier()?.endorsementVoided(input.policyId, input.coverageLineId, reversed, input.reason, input.idempotencyKey));
     refresh(input.policyId);
   }
   return result;

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { integrationEvents, payments, policies } from "@/db/schema";
 import type { CalendarDate } from "@/domain/dates";
+import { redactEmailsDeep } from "@/lib/redact";
 import { formatUSD } from "@/domain/money";
 import type { AppDb, Tx } from "../db-types";
 import { postChange } from "../ledger/post";
@@ -114,7 +115,7 @@ export async function handleStripeEvent(
   const paymentId = paymentIdOf(o);
   const [stored] = await db
     .insert(integrationEvents)
-    .values({ provider: "stripe", eventId: event.id, type: event.type, payload: event as unknown as Obj, policyId: uuid(meta(o).policyId), paymentId })
+    .values({ provider: "stripe", eventId: event.id, type: event.type, payload: redactEmailsDeep(event) as unknown as Obj, policyId: uuid(meta(o).policyId), paymentId })
     .onConflictDoNothing()
     .returning({ id: integrationEvents.id });
   let eventRowId = stored?.id;

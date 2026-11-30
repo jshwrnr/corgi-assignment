@@ -40,7 +40,7 @@ test("correction email uses the balance-aware sentence and the reason", async ()
   const chargeId = (await loadPolicySnapshot(db, policyId))!.entries.find((e) => e.type === "endorsement_charge")!.id;
   const fixed = await correctEffectiveDate(db, broker, { policyId, coverageLineId: added.value.lineId, newEffectiveOn: "2026-10-25", reason: "Signed contract shows Oct 25", expectedChargeEntryId: chargeId, expectedNewChargeCents: 112110, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-22" });
   if (!fixed.ok) throw new Error();
-  await notify.endorsementCorrected(policyId, added.value.lineId, fixed.value, "Signed contract shows Oct 25");
+  await notify.endorsementCorrected(policyId, added.value.lineId, fixed.value, "Signed contract shows Oct 25", "k-fix");
   const mail = fm.sent.at(-1)!;
   expect(mail.subject).toBe("We corrected your Cyber add-on start date");
   expect(mail.text).toContain("Because it started 7 days earlier, you owe $23.02 more.");
@@ -66,4 +66,15 @@ test("if Resend fails, nothing throws and the failure is logged", async () => {
   await expect(notify.policyIssued(policyId)).resolves.toBeUndefined();
   const rows = await db.select().from(integrationEvents).where(and(eq(integrationEvents.provider, "resend"), eq(integrationEvents.type, "email.failed")));
   expect(rows).toHaveLength(1);
+});
+
+test("each correction gets its own email key, even when dates and balances repeat (debrief back-and-forth)", async () => {
+  const { db, broker, fm, notify, policyId } = await setup();
+  const added = await addEndorsement(db, broker, { policyId, coverageCode: "cyber", effectiveOn: "2026-11-01", expectedChargeCents: 109808, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-01" });
+  if (!added.ok) throw new Error();
+  const p = { oldEffectiveOn: "2026-11-01", newEffectiveOn: "2026-10-25", oldChargeCents: 109808, newChargeCents: 112110, netCents: 2302, balanceBeforeCents: 0, balanceAfterCents: 2302 };
+  await notify.endorsementCorrected(policyId, added.value.lineId, p, "First", "key-1");
+  await notify.endorsementCorrected(policyId, added.value.lineId, p, "First", "key-2");
+  expect(fm.sent).toHaveLength(2);
+  expect(new Set(fm.sent.map((m) => m.idempotencyKey)).size).toBe(2);
 });

@@ -1,20 +1,10 @@
-import { Receipt } from "lucide-react";
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/empty-state";
-import { PageTitle } from "@/components/page-title";
+import { BillingBody } from "@/components/portal/pages";
+import { loadOwnPortal } from "@/server/portal-page";
 
 export const metadata: Metadata = { title: "Billing" };
 
-export default function Page() {
-  return (
-    <>
-      <PageTitle lead="Payments &" highlight="Statement." />
-      <EmptyState
-        icon={Receipt}
-        title="Nothing billed yet."
-        description="Every charge, payment and refund will appear here, each with the calculation behind it."
-        footnote="Nothing is charged until your broker issues a policy."
-      />
-    </>
-  );
+export default async function BillingPage({ searchParams }: PageProps<"/portal/billing">) {
+  const [portal, params] = await Promise.all([loadOwnPortal(), searchParams]);
+  return <BillingBody portal={portal} policyParam={params.policy} basePath="/portal" />;
 }

@@ -2,7 +2,7 @@
 
 Commercial insurance policy administration, built for the Corgi work trial — **Track 1 · Policy administration**. Brief: [`BRIEF.md`](BRIEF.md) · Decision log: [`docs/DECISIONS.md`](docs/DECISIONS.md) · Design: [`docs/superpowers/specs/2026-11-30-policy-admin-design.md`](docs/superpowers/specs/2026-11-30-policy-admin-design.md)
 
-**Live:** https://corgi-assignment-zeta.vercel.app · **Video:** _link in the submission_
+**Live:** https://corgi.jshwrnr.com · **Video:** _link in the submission_
 
 ## What it does
 

@@ -52,7 +52,7 @@ export function planCancellation(
       reversesEntryId: null,
       explanation: {
         label: `${name} — unearned premium returned`,
-        text: `Unearned ${name}: ${formatUSD(line.annualPremiumCents, { trimZeroCents: true })}/yr × ${unearnedDays} of ${yearDays} days = ${formatUSD(creditCents)}`,
+        text: `Unearned: ${formatUSD(line.annualPremiumCents, { trimZeroCents: true })}/yr × ${unearnedDays} of ${yearDays} days = ${formatUSD(creditCents)}`,
         formula: "round(annual × unearnedDays / yearDays), unearnedDays = end − max(cancelOn, effectiveOn)",
         inputs: {
           coverageCode: line.coverageCode,

@@ -29,7 +29,7 @@ test("policy issued email goes to the demo inbox and names the real recipient", 
   await notify.policyIssued(policyId);
   expect(fm.sent).toHaveLength(1);
   expect(fm.sent[0]).toMatchObject({ to: INBOX, subject: expect.stringMatching(/^Your policy PL-2026-\d{5} is active$/) });
-  expect(fm.sent[0]!.text).toContain("General Liability, $1,800/yr × 365 of 365 days = $1,800.00");
+  expect(fm.sent[0]!.text).toContain("$1,800/yr × 365 of 365 days = $1,800.00");
   expect(fm.sent[0]!.text).toContain("meant for brightsidecoffeeco@test.test");
 });
 

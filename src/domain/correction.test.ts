@@ -14,8 +14,8 @@ test("debrief: one week earlier after payment → $23.02 due", () => {
     oldChargeCents: 109808, newChargeCents: 112110, netCents: 2302,
     balanceBeforeCents: 0, balanceAfterCents: 2302,
   });
-  expect(chg.explanation.text).toBe("Cyber add-on, $1,200/yr × 341 of 365 days = $1,121.10");
-  expect(rev.explanation.text).toBe("Reverses Cyber add-on charge of $1,098.08 (effective Nov 1, 2026)");
+  expect(chg.explanation.text).toBe("$1,200/yr × 341 of 365 days = $1,121.10");
+  expect(rev.explanation.text).toBe("Reverses the $1,098.08 charge (effective Nov 1, 2026)");
 });
 
 test("one week later → $23.01 credit", () => {

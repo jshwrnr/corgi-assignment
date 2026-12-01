@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import { computeBalance } from "@/domain/balance";
 import { planEffectiveDateCorrection } from "@/domain/correction";
 import { planIssuance } from "@/domain/issuance";
-import { coverageLines, customers, policies } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { coverageLines, customers, ledgerEntries, policies } from "@/db/schema";
 import { err, ok } from "@/domain/result";
 import { withIdempotency } from "../idempotency";
 import { createTestDb } from "../test-db";
@@ -73,4 +74,17 @@ test("a failed run releases the key", async () => {
   expect(first.ok).toBe(false);
   const second = await db.transaction((tx) => withIdempotency(tx, { key, action: "test", scope: "u" }, async () => ok({ done: true })));
   expect(second).toEqual({ ok: true, value: { done: true } });
+});
+
+test("the database refuses to change or delete ledger entries, even when the code tries", async () => {
+  const { db, broker, policyId, glId } = await seedPolicy();
+  const issued = planIssuance({ startOn: "2026-10-01", endOn: "2027-10-01", lines: [{ coverageLineId: glId, coverageCode: "gl", annualPremiumCents: 180000 }] });
+  if (!issued.ok) throw new Error(issued.error.code);
+  await db.transaction((tx) => postChange(tx, { policyId, actorId: broker.userId, asOf: "2026-10-01", event: { type: "policy_issued" }, drafts: issued.value.entries }));
+
+  await expect(db.update(ledgerEntries).set({ amountCents: 1 }).where(eq(ledgerEntries.policyId, policyId))).rejects.toMatchObject({ cause: { message: expect.stringMatching(/append-only/) } });
+  await expect(db.delete(ledgerEntries).where(eq(ledgerEntries.policyId, policyId))).rejects.toMatchObject({ cause: { message: expect.stringMatching(/append-only/) } });
+  // Deleting the policy would take its entries with it: refused too.
+  await expect(db.delete(policies).where(eq(policies.id, policyId))).rejects.toThrow();
+  expect((await loadPolicySnapshot(db, policyId))!.entries.map((e) => e.amountCents)).toEqual([180000]);
 });

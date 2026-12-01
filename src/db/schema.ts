@@ -173,7 +173,8 @@ export const ledgerEntries = pgTable(
   "ledger_entries",
   {
     id: id(),
-    policyId: uuid("policy_id").notNull().references(() => policies.id, { onDelete: "cascade" }),
+    /** Restrict: a policy with ledger entries can't be deleted (a trigger also refuses UPDATE and DELETE; see migration 0011). */
+    policyId: uuid("policy_id").notNull().references(() => policies.id, { onDelete: "restrict" }),
     type: ledgerEntryType("type").notNull(),
     amountCents: integer("amount_cents").notNull(),
     coverageLineId: uuid("coverage_line_id").references(() => coverageLines.id),

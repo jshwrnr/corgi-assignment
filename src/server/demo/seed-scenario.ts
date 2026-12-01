@@ -121,6 +121,8 @@ export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{
   // One transaction: either the whole demo is rebuilt or nothing changes. The advisory lock stops two resets interleaving.
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(74210)`);
+    // The ledger is append-only (migration 0011). Reset demo is its one exception, for this transaction only.
+    await tx.execute(sql`select set_config('app.reset_demo', 'on', true)`);
     const demoCustomers = tx.select({ id: customers.id }).from(customers).where(eq(customers.organizationId, DEMO_ORGANIZATION.id));
     const demoPolicies = tx.select({ id: policies.id }).from(policies).where(inArray(policies.customerId, demoCustomers));
     await tx.delete(ledgerEntries).where(inArray(ledgerEntries.policyId, demoPolicies));

@@ -9,11 +9,11 @@ import { closeOpenCheckouts } from "../services/checkout";
 import { addEndorsement, correctEffectiveDate, voidEndorsement } from "../services/endorsements";
 import { withSeedSupport } from "../stripe/seed-gateway";
 import { stripeGateway } from "../stripe/stripe-gateway";
-import { getAsOfDate } from "../settings";
+import { getAsOfDateFor } from "../settings";
 
 async function brokerCtx() {
   const user = await requireUser("broker");
-  const { date } = await getAsOfDate();
+  const { date } = await getAsOfDateFor(user);
   return { user, ctx: { asOf: date } };
 }
 

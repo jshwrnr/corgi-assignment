@@ -10,11 +10,11 @@ import { closeOpenCheckouts } from "../services/checkout";
 import { refundCredit } from "../services/refunds";
 import { withSeedSupport } from "../stripe/seed-gateway";
 import { stripeGateway } from "../stripe/stripe-gateway";
-import { getAsOfDate } from "../settings";
+import { getAsOfDateFor } from "../settings";
 
 export async function cancelPolicyAction(input: Parameters<typeof cancelPolicy>[2]) {
   const user = await requireUser("broker");
-  const { date } = await getAsOfDate();
+  const { date } = await getAsOfDateFor(user);
   const result = await cancelPolicy(db, user, input, { asOf: date });
   const gateway = withSeedSupport(stripeGateway);
   // A payment page opened before the cancellation would charge the old amount: close it. (If it was paid anyway,

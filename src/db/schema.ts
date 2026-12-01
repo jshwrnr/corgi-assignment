@@ -43,6 +43,8 @@ export const integrationProvider = pgEnum("integration_provider", ["stripe", "re
 export const organizations = pgTable("organizations", {
   id: id(),
   name: text("name").notNull(),
+  /** The organization's demo clock: the as-of date its brokers set, or null for today. */
+  asOfOn: calendarDate("as_of_on"),
   createdAt: createdAt(),
 });
 
@@ -221,8 +223,3 @@ export const idempotencyKeys = pgTable("idempotency_keys", {
   createdAt: createdAt(),
 });
 
-export const settings = pgTable("settings", {
-  id: integer("id").primaryKey().default(1),
-  asOfOn: calendarDate("as_of_on"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`now()`),
-});

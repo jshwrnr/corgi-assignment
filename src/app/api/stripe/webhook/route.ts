@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { notifier } from "@/server/email";
 import { getEnv } from "@/env";
 import { handleStripeEvent, type StripeEventLike } from "@/server/services/stripe-events";
-import { getAsOfDate } from "@/server/settings";
+import { getAsOfDateForPolicy } from "@/server/settings";
 import { withSeedSupport } from "@/server/stripe/seed-gateway";
 import { stripe, stripeGateway } from "@/server/stripe/stripe-gateway";
 
@@ -21,7 +21,10 @@ export async function POST(request: Request) {
     return new Response("Invalid signature", { status: 400 });
   }
 
-  const { date } = await getAsOfDate();
+  // Booked on the policy's organization's clock. Our Checkout sessions and refunds carry the policy id in metadata.
+  const metadata = (event.data.object as { metadata?: { policyId?: unknown } }).metadata;
+  const policyId = typeof metadata?.policyId === "string" && /^[0-9a-f-]{36}$/i.test(metadata.policyId) ? metadata.policyId : null;
+  const { date } = await getAsOfDateForPolicy(policyId);
   // Emails are queued and sent after Stripe gets its 200.
   const queued: (() => Promise<void>)[] = [];
   // Registered first so queued emails still go out even if handling throws after a payment was booked.

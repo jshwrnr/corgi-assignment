@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, max, sql } from "drizzle-orm";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
 import {
   coverageLines,
   customerMembers,
@@ -10,7 +10,6 @@ import {
   payments,
   policies,
   policyEvents,
-  settings,
   users,
 } from "@/db/schema";
 import type { CalendarDate } from "@/domain/dates";
@@ -106,11 +105,9 @@ export async function seedDemo(db: AppDb, seedingBroker: SessionUser): Promise<v
   const cancelled = must(await cancelPolicy(db, broker, { policyId: harbor.policyId, cancelOn: "2027-01-01", reason: "Studio moved to a new owner; new policy written", expectedTotalCreditCents: 134630 + 31414, idempotencyKey: key() }, { asOf: "2026-11-15" }), "harbor cancel");
   must(await refundCredit(db, seedGateway, broker, { policyId: harbor.policyId, expectedCreditCents: cancelled.refundDueCents, idempotencyKey: key() }, { asOf: "2026-11-15" }), "harbor refund");
 
-  // The demo clock is shared by every organization. It goes back to the debrief date, but never before an entry another
-  // organization already has, or their next entry would be dated before their last one (the settings page guards the same).
-  const [newest] = await db.select({ on: max(ledgerEntries.effectiveOn) }).from(ledgerEntries);
-  const asOfOn = newest?.on && newest.on > DEMO_AS_OF ? newest.on : DEMO_AS_OF;
-  await db.insert(settings).values({ id: 1, asOfOn }).onConflictDoUpdate({ target: settings.id, set: { asOfOn, updatedAt: new Date() } });
+  // The demo organization's clock goes to the debrief date: three weeks after the Cyber endorsement. Other organizations
+  // keep their own clocks.
+  await db.update(organizations).set({ asOfOn: DEMO_AS_OF }).where(eq(organizations.id, DEMO_ORGANIZATION.id));
 }
 
 /**
@@ -137,7 +134,6 @@ export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{
     await tx
       .delete(integrationEvents)
       .where(and(eq(integrationEvents.organizationId, DEMO_ORGANIZATION.id), like(integrationEvents.eventId, "evt\\_seed\\_%")));
-    await tx.update(settings).set({ asOfOn: null });
     await seedDemo(tx as unknown as AppDb, actor);
   });
   return ok({ seeded: true });

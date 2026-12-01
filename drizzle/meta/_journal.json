@@ -64,6 +64,13 @@
       "when": 1796083037534,
       "tag": "0008_policy_event_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796132032736,
+      "tag": "0009_organization_clock",
+      "breakpoints": true
     }
   ]
 }

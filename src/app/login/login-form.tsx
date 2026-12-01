@@ -17,7 +17,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export type DemoLogin = { role: string; name: string; hint: string; email: string; password: string };
+export type DemoLogin = { role: string; name: string; email: string; password: string };
 
 export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
   const [demoOpen, setDemoOpen] = useState(false);
@@ -105,10 +105,6 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{a.role}</p>
                     <p className="truncate text-sm font-medium">{a.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">{a.hint}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {a.email} · <span className="font-mono">{a.password}</span>
-                    </p>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                 </button>

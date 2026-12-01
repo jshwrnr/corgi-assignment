@@ -10,8 +10,8 @@ const o = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
 const name = (code: unknown) => (typeof code === "string" && code in COVERAGES ? COVERAGES[code as CoverageCode].name : "Coverage");
 const date = (v: unknown) => (typeof v === "string" ? formatDate(v) : "—");
 const usd = (v: unknown) => (typeof v === "number" ? formatUSD(v) : "—");
-/** Seeded demo payments never went through Stripe; say so rather than claim they did. */
-const via = (stripeId: unknown) => (typeof stripeId === "string" && stripeId.includes("_seed_") ? "(seeded demo — no money moved)" : "via Stripe");
+/** Seeded demo payments never went through Stripe, so don't claim they did — just omit the suffix. */
+const via = (stripeId: unknown) => (typeof stripeId === "string" && stripeId.includes("_seed_") ? "" : " via Stripe");
 
 export function describeEvent(e: PolicyEventView): { icon: typeof ShieldCheck; title: string; detail?: string } {
   const before = o(e.before);
@@ -32,11 +32,11 @@ export function describeEvent(e: PolicyEventView): { icon: typeof ShieldCheck; t
     case "policy_cancelled":
       return { icon: Ban, title: "Policy cancelled", detail: `Effective ${date(after.cancelOn)} · ${usd(after.totalCreditCents)} unearned premium returned` };
     case "payment_succeeded":
-      return { icon: CreditCard, title: "Payment received", detail: `${usd(after.amountCents)} ${after.method === "bank" ? "by bank transfer" : "by card"} ${via(after.stripePaymentIntentId)}` };
+      return { icon: CreditCard, title: "Payment received", detail: `${usd(after.amountCents)} ${after.method === "bank" ? "by bank transfer" : "by card"}${via(after.stripePaymentIntentId)}` };
     case "payment_failed":
       return { icon: CircleX, title: "Payment failed", detail: usd(after.amountCents) };
     case "refund_succeeded":
-      return { icon: RotateCcw, title: "Refund sent", detail: `${usd(after.amountCents)} ${via(after.stripeRefundId)}` };
+      return { icon: RotateCcw, title: "Refund sent", detail: `${usd(after.amountCents)}${via(after.stripeRefundId)}` };
     default:
       return { icon: ShieldCheck, title: e.type };
   }

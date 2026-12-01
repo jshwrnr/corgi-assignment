@@ -13,7 +13,7 @@ const when = (iso: string) => formatMoment(iso);
 /** Every payment attempt and refund, including pending and failed ones (which never touch the balance). */
 export function PaymentsList({ payments }: { payments: PaymentView[] }) {
   return (
-    <TitledSection title="Payments & refunds" description="Processed by Stripe (test mode). Only paid and refunded amounts change the balance.">
+    <TitledSection title="Payments & refunds">
       <TableCard variant="plain">
         <Table>
           <TableHeader>

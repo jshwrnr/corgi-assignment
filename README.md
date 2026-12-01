@@ -91,7 +91,7 @@ See [`docs/DECISIONS.md`](docs/DECISIONS.md). Highlights: append-only ledger wit
 - Cancelling before an endorsement started (its full charge is credited); cancelling with unpaid premium (earned premium stays due).
 - Leap-year and short terms; 1-day policies; time-zone-safe dates (`npm run test:tz` runs the date and money tests from UTC−8 to UTC+14).
 - Two brokers changing the same policy (row lock + stale-preview check); double-clicks (idempotency keys, scoped to the user, action and policy).
-- Stripe: duplicate and out-of-order webhooks (including a bank failure reported before the session's), a crash mid-webhook (reprocessed on retry), declined cards, abandoned or outdated checkout pages (closed before a new one opens, and on cancellation — no double payment), money arriving after cancellation (refunded automatically), a refund call that times out (resent with the same Stripe key — never refunded twice), refunds split across payments.
+- Stripe: duplicate and out-of-order webhooks (including a bank failure reported before the session's), a crash mid-webhook (reprocessed on retry), declined cards, abandoned or outdated checkout pages (closed before a new one opens, and whenever a broker adds, re-dates or removes coverage or cancels — no double payment, no paying an old amount), money arriving after cancellation (refunded automatically), a refund call that times out (resent with the same Stripe key — never refunded twice), a crash between cancelling and refunding (the refund is recorded with the cancellation and can be resent), refunds split across payments.
 - Emails never block or fail an action; a failed send is logged.
 
 ## What I'd build next

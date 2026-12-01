@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, inArray, like, or, sql } from "drizzle-orm";
 import {
   coverageLines,
   customerMembers,
@@ -119,12 +119,27 @@ export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{
     return err("forbidden", `Only members of ${DEMO_ORGANIZATION.name} can reset its demo businesses.`);
   }
   // One transaction: either the whole demo is rebuilt or nothing changes. The advisory lock stops two resets interleaving.
-  await db.transaction(async (tx) => {
+  const inFlight = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(74210)`);
-    // The ledger is append-only (migration 0011). Reset demo is its one exception, for this transaction only.
-    await tx.execute(sql`select set_config('app.reset_demo', 'on', true)`);
     const demoCustomers = tx.select({ id: customers.id }).from(customers).where(eq(customers.organizationId, DEMO_ORGANIZATION.id));
     const demoPolicies = tx.select({ id: policies.id }).from(policies).where(inArray(policies.customerId, demoCustomers));
+    // Real money still moving (a bank debit clearing, a refund Stripe hasn't confirmed): wiping its row would leave the
+    // webhook with nothing to book it against. Seeded rows never move money.
+    const moving = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(
+        and(
+          inArray(payments.policyId, demoPolicies),
+          or(eq(payments.status, "processing"), and(eq(payments.direction, "out"), eq(payments.status, "pending"))),
+          sql`coalesce(${payments.stripePaymentIntentId}, '') not like '%\_seed\_%' and coalesce(${payments.stripeRefundId}, '') not like '%\_seed\_%'`,
+        ),
+      )
+      .limit(1);
+    if (moving.length > 0) return true;
+
+    // The ledger is append-only (migration 0011). Reset demo is its one exception, for this transaction only.
+    await tx.execute(sql`select set_config('app.reset_demo', 'on', true)`);
     await tx.delete(ledgerEntries).where(inArray(ledgerEntries.policyId, demoPolicies));
     await tx.delete(payments).where(inArray(payments.policyId, demoPolicies));
     await tx.delete(policyEvents).where(inArray(policyEvents.policyId, demoPolicies));
@@ -137,6 +152,8 @@ export async function resetDemo(db: AppDb, actor: SessionUser): Promise<Result<{
       .delete(integrationEvents)
       .where(and(eq(integrationEvents.organizationId, DEMO_ORGANIZATION.id), like(integrationEvents.eventId, "evt\\_seed\\_%")));
     await seedDemo(tx as unknown as AppDb, actor);
+    return false;
   });
+  if (inFlight) return err("payment_in_flight", "A real payment or refund is still being processed by Stripe. Reset the demo once it has finished.");
   return ok({ seeded: true });
 }

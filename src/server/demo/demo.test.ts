@@ -142,3 +142,17 @@ test("Reset demo puts the demo clock back to the debrief date, whatever another 
   expect(clocks.find((c) => c.id === DEMO_ORGANIZATION.id)!.asOfOn).toBe(DEMO_AS_OF_TEST);
   expect(clocks.find((c) => c.id === org.value.id)!.asOfOn).toBe("2027-06-01");
 });
+
+test("Reset demo waits while real money is still moving, so a late Stripe webhook always finds its payment", async () => {
+  const { db, broker } = await createTestDb();
+  await seedDemo(db, broker);
+  const brightside = await getPortalByEmail(db, "owner@brightside.test");
+  const policyId = brightside.policies[0]!.snapshot.id;
+  // A reviewer paid by bank debit: Stripe has it, but it takes days to clear.
+  const [debit] = await db.insert(payments).values({ policyId, direction: "in", amountCents: 180000, status: "processing", stripePaymentIntentId: "pi_real_ach" }).returning();
+  expect(await resetDemo(db, broker)).toMatchObject({ ok: false, error: { code: "payment_in_flight" } });
+  expect((await db.select().from(payments).where(eq(payments.id, debit!.id))).length).toBe(1);
+
+  await db.update(payments).set({ status: "failed" }).where(eq(payments.id, debit!.id));
+  expect(await resetDemo(db, broker)).toMatchObject({ ok: true });
+});

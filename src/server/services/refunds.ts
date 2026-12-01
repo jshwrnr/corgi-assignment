@@ -23,6 +23,9 @@ export interface RefundOutcome {
   parts: { refundPaymentId: string; paymentIntentId: string; amountCents: Cents; status: "pending" | "succeeded" | "failed" }[];
 }
 
+/** What the customer (and broker) read on a refund that didn't go through. */
+export const REFUND_FAILED = "The refund didn't go through, so no money has been returned yet. Your broker can send it again.";
+
 type Planned = { refundPaymentId: string; paymentIntentId: string; amountCents: Cents }[];
 
 /** Under the policy lock: plans the refund (see `planRefund`) and records new parts as pending refunds. Never calls Stripe. */
@@ -59,14 +62,17 @@ async function sendRefunds(db: AppDb, gateway: PaymentsGateway, policyId: string
         await succeedRefund(db, p.refundPaymentId, asOf, refund.id);
         parts.push({ ...p, status: "succeeded" });
       } else if (refund.status === "failed" || refund.status === "canceled") {
-        await failRefund(db, p.refundPaymentId, `Stripe reported the refund as ${refund.status}.`);
+        console.error(`Stripe reported refund ${p.refundPaymentId} as ${refund.status}`);
+        await failRefund(db, p.refundPaymentId, REFUND_FAILED);
         parts.push({ ...p, status: "failed" });
       } else {
         parts.push({ ...p, status: "pending" });
       }
     } catch (e) {
       if (e instanceof RefundRejectedError) {
-        await failRefund(db, p.refundPaymentId, `Stripe refused the refund: ${e.message}`);
+        // The customer sees the reason, so it's plain; Stripe's own message (which can name configuration) is logged.
+        console.error(`Stripe refused refund ${p.refundPaymentId}:`, e.message);
+        await failRefund(db, p.refundPaymentId, REFUND_FAILED);
         parts.push({ ...p, status: "failed" });
       } else {
         // Stripe may or may not have made it. Its webhook settles the row; "Refund credit" resends it with the same key.

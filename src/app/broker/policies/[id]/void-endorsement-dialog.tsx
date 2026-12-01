@@ -62,7 +62,7 @@ export function VoidEndorsementDialog({ snapshot, line, onOpenChange }: { snapsh
         )}
         <Field data-invalid={reason.length > 0 && !reasonOk}>
           <FieldLabel htmlFor="voidReason">Reason (required)</FieldLabel>
-          <Textarea id="voidReason" rows={2} placeholder="e.g. Added to the wrong policy" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea id="voidReason" rows={2} maxLength={500} placeholder="e.g. Added to the wrong policy" value={reason} onChange={(e) => setReason(e.target.value)} />
           {reason.length > 0 && !reasonOk && <FieldError>Add a short reason (at least 5 characters).</FieldError>}
         </Field>
         {error && (

@@ -10,7 +10,7 @@ import { startCheckout } from "./checkout";
 import { addEndorsement, correctEffectiveDate } from "./endorsements";
 import { addCustomer, ownerOf } from "./fixtures";
 import { issuePolicy } from "./policies";
-import { refundCredit } from "./refunds";
+import { REFUND_FAILED, refundCredit } from "./refunds";
 import { handleStripeEvent } from "./stripe-events";
 
 let n = 0;
@@ -146,6 +146,9 @@ test("a refund Stripe rejects is marked failed and can be tried again", async ()
   const fake = fakeGateway({ refundFailsOnce: "rejected" });
   const first = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
   expect(first).toMatchObject({ ok: true, value: { refundedCents: 40603, parts: [{ amountCents: 109808, status: "failed" }, { status: "succeeded" }] } });
+  // The customer sees plain words, not Stripe's error text.
+  const [failed] = await db.select().from(payments).where(and(eq(payments.direction, "out"), eq(payments.status, "failed")));
+  expect(failed!.failureReason).toBe(REFUND_FAILED);
   const retry = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 109808, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
   expect(retry).toMatchObject({ ok: true, value: { refundedCents: 109808 } });
   expect(await balanceOf(db, policyId)).toBe(0);

@@ -24,4 +24,4 @@ export const addOnCode = z.custom<CoverageCode>(isAddOn, { message: "Choose an a
 /** A failed parse as a service error: the first problem's message. */
 export const invalidInput = (e: z.ZodError, fallback = "Check the form.") => err<never>("invalid_input", e.issues[0]?.message ?? fallback);
 
-export const reason = z.string().trim().min(5, "Add a short reason (at least 5 characters).");
+export const reason = z.string().trim().min(5, "Add a short reason (at least 5 characters).").max(500, "Keep the reason under 500 characters.");

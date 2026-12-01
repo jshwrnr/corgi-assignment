@@ -11,3 +11,8 @@ test("reason needs a few words", () => {
   expect(reason.safeParse("ok").success).toBe(false);
   expect(reason.safeParse("  Broker entered the wrong date  ").data).toBe("Broker entered the wrong date");
 });
+
+test("reason is capped (it's stored, shown and emailed)", () => {
+  expect(reason.safeParse("x".repeat(500)).success).toBe(true);
+  expect(reason.safeParse("x".repeat(501)).success).toBe(false);
+});

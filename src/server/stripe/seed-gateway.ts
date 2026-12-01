@@ -1,7 +1,7 @@
 import type { PaymentsGateway } from "./gateway";
+import { isSeededId } from "@/lib/seeded-id";
 
-/** Seeded demo data uses ids marked `_seed_`; they don't exist in Stripe. */
-export const isSeededId = (id: string | null | undefined) => !!id && id.includes("_seed_");
+export { isSeededId };
 
 /** Used while seeding: no Stripe calls, ids clearly marked as seeded. */
 export const seedGateway: PaymentsGateway = {

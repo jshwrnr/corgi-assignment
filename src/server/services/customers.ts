@@ -3,7 +3,7 @@ import { count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { customerMembers, customers, policies, users } from "@/db/schema";
 import { err, ok, type Result } from "@/domain/result";
-import { idempotencyKey } from "@/lib/validation";
+import { idempotencyKey, invalidInput } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import { hashPassword } from "../auth/password";
 import type { AppDb } from "../db-types";
@@ -33,7 +33,7 @@ export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input
   if (actor.role !== "broker" || !actor.organizationId) return err("forbidden", "Only brokers can add customers.");
   const organizationId = actor.organizationId;
   const parsed = createCustomerInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   let password: string | null = null;

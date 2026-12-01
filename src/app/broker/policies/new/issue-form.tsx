@@ -49,14 +49,16 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
   const [pending, startTransition] = useTransition();
   const [key] = useIdempotencyKey();
 
+  const codes = useMemo<CoverageCode[]>(() => ["gl", ...addOns], [addOns]);
+  // Nothing is saved yet, so in the preview each coverage line's id is its coverage code.
   const preview = useMemo(() => {
     if (!isDate(startOn) || !isDate(endOn)) return null;
     return planIssuance({
       startOn,
       endOn,
-      lines: (["gl", ...addOns] as CoverageCode[]).map((code) => ({ coverageLineId: code, coverageCode: code, annualPremiumCents: COVERAGES[code].annualPremiumCents })),
+      lines: codes.map((code) => ({ coverageLineId: code, coverageCode: code, annualPremiumCents: COVERAGES[code].annualPremiumCents })),
     });
-  }, [startOn, endOn, addOns]);
+  }, [startOn, endOn, codes]);
 
   const onStartChange = (v: string) => {
     setStartOn(v);
@@ -184,10 +186,11 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
         {preview?.ok ? (
           <>
             <ul className="space-y-3 text-sm">
-              {preview.value.entries.map((e) => (
+              {preview.value.entries.map((e, i) => (
                 <li key={e.coverageLineId} className="space-y-0.5">
                   <div className="flex justify-between gap-3">
-                    <span>{COVERAGES[e.coverageLineId as CoverageCode].name}</span>
+                    {/* One entry per line, in the order given. */}
+                    <span>{COVERAGES[codes[i]!].name}</span>
                     <Money cents={e.amountCents} />
                   </div>
                   <p className="text-xs text-muted-foreground">{chargeBreakdown(e.explanation)}</p>

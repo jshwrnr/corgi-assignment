@@ -9,13 +9,11 @@ import { planIssuance, validateTerm } from "@/domain/issuance";
 import type { Cents } from "@/domain/money";
 import { err, ok, type Result } from "@/domain/result";
 import type { CoverageCode } from "@/domain/types";
-import { calendarDate, idempotencyKey } from "@/lib/validation";
+import { addOnCode, calendarDate, idempotencyKey, invalidInput } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb, Tx } from "../db-types";
 import { withIdempotency } from "../idempotency";
 import { postChange } from "../ledger/post";
-
-const addOnCode = z.enum(["hnoa", "cyber", "increased_limits"] satisfies CoverageCode[]);
 
 export const issuePolicyInput = z.object({
   customerId: z.uuid(),
@@ -49,7 +47,7 @@ export async function issuePolicy(
   if (actor.role !== "broker" || !actor.organizationId) return err("forbidden", "Only brokers can issue policies.");
   const organizationId = actor.organizationId;
   const parsed = issuePolicyInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
   const term = validateTerm(input.startOn, input.endOn);
   if (!term.ok) return term;

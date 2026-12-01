@@ -4,7 +4,7 @@ import { policies } from "@/db/schema";
 import { type CancellationPreview, planCancellation } from "@/domain/cancellation";
 import type { CalendarDate } from "@/domain/dates";
 import { err, ok, type Result } from "@/domain/result";
-import { calendarDate, idempotencyKey, reason } from "@/lib/validation";
+import { calendarDate, idempotencyKey, invalidInput, reason } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
 import { postChange } from "../ledger/post";
@@ -27,7 +27,7 @@ export async function cancelPolicy(
 ): Promise<Result<CancellationPreview>> {
   if (actor.role !== "broker") return err("forbidden", "Only brokers can cancel policies.");
   const parsed = cancelPolicyInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "cancel_policy" }, async (tx, snapshot) => {

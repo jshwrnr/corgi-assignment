@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { customerMembers, customers, organizationMembers, organizations } from "@/db/schema";
 import { err, ok, type Result } from "@/domain/result";
-import { idempotencyKey } from "@/lib/validation";
+import { idempotencyKey, invalidInput } from "@/lib/validation";
 import { isCustomerMember, isMember } from "../auth/access";
 import type { SessionUser } from "../auth/session";
 import type { AppDb, DbOrTx } from "../db-types";
@@ -30,7 +30,7 @@ export interface OrganizationSummary {
  */
 export async function createOrganization(db: AppDb, actor: SessionUser, raw: z.input<typeof createOrganizationInput>): Promise<Result<OrganizationSummary>> {
   const parsed = createOrganizationInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   if (actor.role === "owner") {

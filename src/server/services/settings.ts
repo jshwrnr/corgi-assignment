@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ledgerEntries, settings } from "@/db/schema";
 import { type CalendarDate, compareDates, formatDate } from "@/domain/dates";
 import { err, ok, type Result } from "@/domain/result";
-import { calendarDate } from "@/lib/validation";
+import { calendarDate, invalidInput } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
 
@@ -21,7 +21,7 @@ export async function setAsOfDate(
 ): Promise<Result<{ asOfOn: CalendarDate | null }>> {
   if (actor.role !== "broker") return err("forbidden", "Only brokers can change the demo clock.");
   const parsed = setAsOfDateInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Enter a valid date.");
+  if (!parsed.success) return invalidInput(parsed.error, "Enter a valid date.");
   const target = parsed.data.asOfOn ?? ctx.today;
 
   const [row] = await db.select({ latest: max(ledgerEntries.effectiveOn) }).from(ledgerEntries);

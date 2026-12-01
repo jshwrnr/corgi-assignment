@@ -18,16 +18,16 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon className="size-4 text-success" />
         ),
         info: (
           <InfoIcon className="size-4" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4" />
+          <TriangleAlertIcon className="size-4 text-warning" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <OctagonXIcon className="size-4 text-destructive" />
         ),
         loading: (
           <Loader2Icon className="size-4 animate-spin" />
@@ -48,7 +48,6 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
           toast: "cn-toast gap-2.5! px-4! py-3! font-sans! text-sm! shadow-md!",
           title: "leading-snug!",
           description: "text-muted-foreground!",
-          error: "[&_[data-icon]]:text-destructive",
           actionButton: "h-7! rounded-md! bg-primary! px-2.5! text-xs! text-primary-foreground!",
           cancelButton: "h-7! rounded-md! bg-muted! px-2.5! text-xs! text-foreground!",
           ...toastOptions?.classNames,

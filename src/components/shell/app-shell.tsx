@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/sidebar";
 import type { CalendarDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
+import { initials, OrganizationLogo } from "@/components/organization-logo";
 import { logoutAction } from "@/server/auth/actions";
 import { switchOrganizationAction } from "@/server/actions/organizations";
 import { AsOfChip } from "./as-of-chip";
@@ -51,15 +52,6 @@ export interface AppShellProps {
   breadcrumbs?: ReactNode;
   children: ReactNode;
 }
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter((p) => /^[a-z]/i.test(p))
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 
 /**
  * The app's frame, after the Design by Ayelet portal's admin: a white sidebar (the organization at the top, the pages,
@@ -100,21 +92,6 @@ export function AppShell({ navKey, orgName, organizations, roleLabel, user, asOf
         </div>
       </SidebarInset>
     </SidebarProvider>
-  );
-}
-
-/** The organization's initials in a circle: 32px, or 24px in the switcher's menu. */
-function OrganizationLogo({ name, small = false }: { name: string; small?: boolean }) {
-  return (
-    <span
-      className={cn(
-        // `!`: a highlighted menu item recolours all its descendants' text (the kit's dropdown item), which would hide the initials.
-        "flex shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground!",
-        small ? "size-6 text-[0.625rem]" : "size-8 text-xs",
-      )}
-    >
-      {initials(name)}
-    </span>
   );
 }
 

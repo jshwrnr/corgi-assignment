@@ -5,7 +5,10 @@ import type { AppDb } from "../db-types";
 
 export interface DemoLogin {
   role: string;
+  /** The person you log in as. */
   name: string;
+  /** The brokerage (broker) or business (policyholder) the account works in. */
+  organization: string;
   email: string;
   password: string;
 }
@@ -20,13 +23,14 @@ export async function listDemoLogins(db: AppDb): Promise<DemoLogin[]> {
     .from(users)
     .where(and(eq(users.role, "owner"), inArray(users.email, DEMO_CUSTOMERS.map((c) => c.email))));
 
+  const orgName = org?.name ?? DEMO_ORGANIZATION.name;
   const logins: DemoLogin[] = [
-    { role: "Broker", name: `${BROKER.name} (${org?.name ?? DEMO_ORGANIZATION.name})`, email: BROKER.email, password: BROKER.password },
+    { role: "Broker", name: BROKER.name, organization: orgName, email: BROKER.email, password: BROKER.password },
   ];
   for (const c of DEMO_CUSTOMERS) {
     const u = owners.find((o) => o.email === c.email);
     if (!u?.customerId) continue;
-    logins.push({ role: "Policyholder", name: `${c.contactName} (${c.businessName})`, email: c.email, password: OWNER.password });
+    logins.push({ role: "Policyholder", name: c.contactName, organization: c.businessName, email: c.email, password: OWNER.password });
   }
   return logins;
 }

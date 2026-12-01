@@ -7,7 +7,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-default", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Policyline", template: "%s · Policyline" },
+  title: { default: "Corgi Assignment", template: "%s · Corgi Assignment" },
   description: "Commercial insurance policies, with every charge explained.",
 };
 

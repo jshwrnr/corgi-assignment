@@ -92,6 +92,13 @@
       "when": 1796132696391,
       "tag": "0012_login_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796132944210,
+      "tag": "0013_demo_broker_email",
+      "breakpoints": true
     }
   ]
 }

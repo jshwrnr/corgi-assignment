@@ -12,7 +12,7 @@ A broker issues commercial general liability policies, adds coverage mid-term (e
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Broker | `broker@policyline.test` | `demo-broker-2026` |
+| Broker | `broker@harborlane.test` | `demo-broker-2026` |
 | Policyholder (Maple & Rye Bakery) | `owner@mapleandrye.test` | `demo-owner-2026` |
 
 Other seeded owners (same password): `owner@brightside.test` (card declined, $1,800 due), `owner@harborpoint.test` (cancelled and refunded).

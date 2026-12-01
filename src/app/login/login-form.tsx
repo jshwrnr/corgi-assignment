@@ -5,6 +5,8 @@ import { useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ChevronRight } from "lucide-react";
+import { initials } from "@/components/organization-logo";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -17,7 +19,8 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export type DemoLogin = { role: string; name: string; email: string; password: string };
+/** `name`: the person you log in as (their avatar is shown); `organization`: the brokerage or business they work in. */
+export type DemoLogin = { role: string; name: string; organization: string; email: string; password: string };
 
 export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
   const [demoOpen, setDemoOpen] = useState(false);
@@ -102,9 +105,14 @@ export function LoginForm({ accounts }: { accounts: DemoLogin[] }) {
                   onClick={() => fill(a)}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
                 >
+                  <Avatar>
+                    <AvatarFallback className="bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">{initials(a.name)}</AvatarFallback>
+                  </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{a.role}</p>
-                    <p className="truncate text-sm font-medium">{a.name}</p>
+                    <p className="truncate text-sm font-medium">
+                      {a.name} ({a.organization})
+                    </p>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                 </button>

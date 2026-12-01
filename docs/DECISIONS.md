@@ -55,3 +55,4 @@ Overnight QA pass: two independent reviews (tenancy, money) plus every flow clic
 - **01:55 — Reset demo never moves the shared clock back before another organization's newest entry**, for the same reason the clock setting refuses it: their next entry would be dated before their last.
 - **02:00 — Times (payments, emails, webhooks) are shown in US Eastern**, the business's zone, rather than the server's (UTC on Vercel). It also stops server and browser rendering different times.
 - **02:00 — Customers see plain failure reasons.** A checkout that couldn't open says so; the technical error goes to the server log.
+- **11:20 — The app is renamed from Policyline to Corgi Assignment**, with a dog icon in a round logo on the login page. It replaces the 09:50 (Nov 30) app name; the look and feel is unchanged.

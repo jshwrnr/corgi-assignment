@@ -2,7 +2,7 @@ import { getEnv } from "@/env";
 import type { Mailer } from "./mailer";
 
 /** Resend's shared test sender: delivers only to the Resend account owner's address. */
-const FROM = "Policyline <onboarding@resend.dev>";
+const FROM = "Corgi Assignment <onboarding@resend.dev>";
 
 export const resendMailer: Mailer = {
   async send(a) {

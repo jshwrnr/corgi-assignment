@@ -1,3 +1,4 @@
+import { Dog } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -17,8 +18,10 @@ export default async function LoginPage() {
     <main className="flex min-h-svh items-center justify-center p-6">
       <div className="w-full max-w-md space-y-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">P</div>
-          <span className="text-lg font-semibold tracking-tight">Policyline</span>
+          <div className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Dog className="size-5" aria-hidden />
+          </div>
+          <span className="text-lg font-semibold tracking-tight">Corgi Assignment</span>
         </div>
         <div className="rounded-xl bg-card p-8 ring-1 ring-foreground/10">
           <h1 className="page-title">

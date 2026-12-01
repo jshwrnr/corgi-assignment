@@ -4,6 +4,7 @@ import { ArrowDownAZ, ArrowDownNarrowWide, ArrowDownWideNarrow, Eye, FilePlus, F
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyTableRow } from "@/components/empty-table-row";
+import { OrganizationLogo } from "@/components/organization-logo";
 import { SearchField } from "@/components/search-field";
 import { TableCard } from "@/components/table-card";
 import { ALL, ToolbarSelect } from "@/components/toolbar-select";
@@ -82,7 +83,12 @@ export function CustomersTable({ customers }: { customers: CustomerRow[] }) {
             )}
             {shown.map((c) => (
               <TableRow key={c.id}>
-                <TableCell className="font-medium">{c.businessName}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <OrganizationLogo name={c.businessName} tone="muted" />
+                    <span className="font-medium">{c.businessName}</span>
+                  </div>
+                </TableCell>
                 <TableCell>
                   <p>{c.contactName}</p>
                   <p className="text-xs text-muted-foreground">{c.email}</p>

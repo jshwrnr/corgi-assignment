@@ -21,7 +21,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 type Block = { p: string } | { rows: { label: string; cents: Cents; note?: string }[]; total?: { label: string; cents: Cents } };
 
 function render(ctx: EmailContext, subject: string, blocks: Block[]): Email {
-  const footer = `This is a demo email from Policyline (Stripe and Resend in test mode). It was meant for ${ctx.intendedTo}.`;
+  const footer = `This is a demo email from Corgi Assignment (Stripe and Resend in test mode). It was meant for ${ctx.intendedTo}.`;
   const text = [
     `Hi ${ctx.contactName},`,
     ...blocks.map((b) =>

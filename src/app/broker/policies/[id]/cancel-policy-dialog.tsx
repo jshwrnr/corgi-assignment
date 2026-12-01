@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Info } from "lucide-react";
+import { Ban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/date-picker";
@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { planCancellation } from "@/domain/cancellation";
 import { COVERAGES } from "@/domain/catalog";
 import { addDays, type CalendarDate, compareDates, formatDate, isWithin } from "@/domain/dates";
@@ -68,17 +67,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Cancel this policy</DialogTitle>
-          <DialogDescription className="flex items-start gap-1">
-            Pro-rata: the customer only pays for the days they were covered. The unearned part of every coverage is credited back.
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Info className="mt-0.5 size-3.5 shrink-0" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-72">
-                Unearned premium is the part of the price for days after the cancellation date. Some insurers keep a penalty instead (short-rate); we don't.
-              </TooltipContent>
-            </Tooltip>
-          </DialogDescription>
+          <DialogDescription>The customer pays only for the days they were covered. The rest is credited back.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">

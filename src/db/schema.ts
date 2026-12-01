@@ -227,3 +227,14 @@ export const idempotencyKeys = pgTable("idempotency_keys", {
   createdAt: createdAt(),
 });
 
+/** Failed sign-ins, to slow down password guessing (see src/server/auth/login.ts). Rows older than the window are ignored. */
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    ip: text("ip").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_attempts_email_ip_idx").on(t.email, t.ip, t.createdAt), index("login_attempts_ip_idx").on(t.ip, t.createdAt)],
+);

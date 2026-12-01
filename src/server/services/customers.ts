@@ -22,11 +22,13 @@ export interface CreatedCustomer {
   login: { email: string; password: string | null };
 }
 
-const WORDS = ["maple", "river", "stone", "cedar", "harbor", "meadow", "copper", "lantern", "willow", "summit", "orchard", "falcon", "pebble", "amber", "juniper", "canyon"];
+/** No i, l, o, 0 or 1: nothing to confuse when the broker reads it out. */
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
+/** A first password the broker passes on, e.g. "k7mq-x3pa-9fhw": 12 random characters, about 59 bits. */
 export function generatePassword(): string {
-  const pick = () => WORDS[randomInt(WORDS.length)]!;
-  return `${pick()}-${pick()}-${pick()}-${String(randomInt(100)).padStart(2, "0")}`;
+  const group = () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+  return `${group()}-${group()}-${group()}`;
 }
 
 export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input<typeof createCustomerInput>): Promise<Result<CreatedCustomer>> {

@@ -1,14 +1,14 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { customerMembers, users } from "@/db/schema";
+import { customerMembers } from "@/db/schema";
 import { defaultBusinessId, defaultOrganizationId } from "../services/organizations";
 import { endSession, startSession } from "./current-user";
 import { homeFor } from "./home";
-import { verifyPassword } from "./password";
+import { authenticate } from "./login";
 
 const loginSchema = z.object({
   email: z.email().transform((s) => s.trim().toLowerCase()),
@@ -19,11 +19,18 @@ export type LoginState = { error: string | null };
 
 const GENERIC = "Email or password is incorrect.";
 
+/** The caller's address, as Vercel reports it (the first hop of x-forwarded-for). */
+async function clientIp(): Promise<string> {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+}
+
 export async function loginAction(input: { email: string; password: string }): Promise<LoginState> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return { error: GENERIC };
-  const [user] = await db.select().from(users).where(eq(users.email, parsed.data.email)).limit(1);
-  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) return { error: GENERIC };
+  const auth = await authenticate(db, { ...parsed.data, ip: await clientIp() });
+  if (!auth.ok) return { error: auth.error.message };
+  const user = auth.value;
 
   // Brokers start in their oldest organization; the sidebar's switcher moves between the others.
   const organizationId = user.role === "broker" ? await defaultOrganizationId(db, user.id) : null;

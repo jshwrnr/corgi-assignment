@@ -17,7 +17,7 @@ A broker issues commercial general liability policies, adds coverage mid-term (e
 
 Other seeded owners (same password): `owner@brightside.test` (card declined, $1,800 due), `owner@harborpoint.test` (cancelled and refunded).
 
-**The debrief scenario, ready to run.** The demo clock is set to **Nov 22, 2026**. Maple & Rye's policy (Oct 1, 2026 → Oct 1, 2027) was paid on Oct 1, and a Cyber add-on recorded from **Nov 1** was paid on Nov 1 — three weeks ago.
+**The debrief scenario, ready to run.** Harbor Lane's demo clock is set to **Nov 22, 2026** (each organization has its own). Maple & Rye's policy (Oct 1, 2026 → Oct 1, 2027) was paid on Oct 1, and a Cyber add-on recorded from **Nov 1** was paid on Nov 1 — three weeks ago.
 
 1. Log in as the **broker** → Policies → **Maple & Rye** → Cyber add-on **⋯ → Fix effective date** → **Oct 25, 2026**, add a reason.
    The dialog shows recorded vs corrected ($1,098.08 → $1,121.10), the **net change +$23.02**, and the exact sentence the customer will see. Try any other date: a later date shows a credit instead.
@@ -25,14 +25,14 @@ Other seeded owners (same password): `owner@brightside.test` (card declined, $1,
 3. **View as customer** (or log in as the policyholder) → Billing: amount due **$23.02**, "Why this amount", and a grouped "Start date corrected" entry. Every row opens to its formula and source. Pay it with test card `4242 4242 4242 4242`.
 4. If the date moved later, use **Refund credit** on the policy to send the credit back through Stripe.
 
-Settings → **Reset demo** rebuilds Harbor Lane Insurance's three businesses (the Integrations log, and any organization you create, are kept).
+Settings → **Reset demo** rebuilds Harbor Lane Insurance's three businesses and puts its clock back to Nov 22 (the Integrations log, and any organization you create, are kept). It waits if a real payment or refund is still being processed by Stripe.
 
 Brokers can create more organizations from the sidebar's organization menu and switch between them; each has its own customers, policies and billing. Policyholders have the same menu for their businesses: a new one appears in their broker's Customers list, ready to insure.
 
 ## How the money works
 
 - **Integer cents**, rounded half-up once per ledger entry, with integer arithmetic.
-- **Append-only ledger.** Balance, amount due, statements and "why this amount" are always computed from it. Nothing financial is updated or deleted.
+- **Append-only ledger.** Balance, amount due, statements and "why this amount" are always computed from it. A database trigger refuses any update or delete of a ledger entry (Reset demo is the one, transaction-local exception). Each entry keeps two dates: the day it was posted and, for charges, the coverage start date its amount was computed from.
 - **Daily proration:** `charge = round(annual × coveredDays ÷ yearDays)`. Coverage runs from its effective date to the policy end (end date exclusive); `yearDays` is the length of the year starting on the policy start date (365, or 366 across Feb 29), so a full term costs exactly the annual premium.
 - **Endorsements** are charged from their effective date to the end of the term.
 - **Corrections never edit history.** Fixing an effective date reverses the charge currently in force and posts a new charge from the corrected date, with the reason. It works earlier or later, and repeatedly (it always reverses the latest charge; a database index forbids reversing one charge twice).
@@ -93,6 +93,8 @@ See [`docs/DECISIONS.md`](docs/DECISIONS.md). Highlights: append-only ledger wit
 - Two brokers changing the same policy (row lock + stale-preview check); double-clicks (idempotency keys, scoped to the user, action and policy).
 - Stripe: duplicate and out-of-order webhooks (including a bank failure reported before the session's), a crash mid-webhook (reprocessed on retry), declined cards, abandoned or outdated checkout pages (closed before a new one opens, and whenever a broker adds, re-dates or removes coverage or cancels — no double payment, no paying an old amount), money arriving after cancellation (refunded automatically), a refund call that times out (resent with the same Stripe key — never refunded twice), a crash between cancelling and refunding (the refund is recorded with the cancellation and can be resent), refunds split across payments.
 - Emails never block or fail an action; a failed send is logged.
+- Password guessing: an address is refused for 15 minutes after 10 failed sign-ins for one email (50 in total), so a public demo login can't be locked for everyone; unknown emails take as long as wrong passwords.
+- A deployment missing its Stripe or Resend settings refuses to start instead of leaving payments pending.
 
 ## What I'd build next
 
@@ -102,6 +104,8 @@ See [`docs/DECISIONS.md`](docs/DECISIONS.md). Highlights: append-only ledger wit
 4. Renewals, claims, broker commissions.
 5. Inviting other brokers to an organization (today you're a member of the ones you create).
 6. Per-reviewer demo workspaces instead of one shared demo.
+7. Broker approval when a policyholder adds a business (today it goes straight onto the broker's Customers list), and invites instead of passwords shown once.
+8. Expiring old idempotency keys and sign-in attempts (today they're kept; harmless at demo volume).
 
 ## Running locally
 

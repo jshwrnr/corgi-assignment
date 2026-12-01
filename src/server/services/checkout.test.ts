@@ -59,7 +59,7 @@ test("guards: only the policy's owner, only when something is due", async () => 
   if (!otherPolicy.ok) throw new Error();
   // Settle the other policy so nothing is due.
   const { ledgerEntries } = await import("@/db/schema");
-  await db.insert(ledgerEntries).values({ policyId: otherPolicy.value.policyId, type: "payment", amountCents: -180000, effectiveOn: "2026-10-02", explanation: { label: "Payment", text: "", formula: "", inputs: {} } });
+  await db.insert(ledgerEntries).values({ policyId: otherPolicy.value.policyId, type: "payment", amountCents: -180000, postedOn: "2026-10-02", explanation: { label: "Payment", text: "", formula: "", inputs: {} } });
   expect(await startCheckout(db, fake.gateway, ownerOf(broker, otherCustomer), { policyId: otherPolicy.value.policyId, idempotencyKey: crypto.randomUUID() }, origin)).toMatchObject({ ok: false, error: { code: "nothing_due" } });
   expect(fake.sessions).toHaveLength(0);
   expect(owner.role).toBe("owner");
@@ -72,7 +72,7 @@ test("if the amount due changed, the old checkout is closed and a new one opens 
   const fake = fakeGateway();
   const first = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
   // The broker changes something: $23.02 more is due.
-  await db.insert(le).values({ policyId, type: "correction_charge", amountCents: 2302, effectiveOn: "2026-11-22", explanation: { label: "x", text: "", formula: "", inputs: {} } });
+  await db.insert(le).values({ policyId, type: "correction_charge", amountCents: 2302, postedOn: "2026-11-22", explanation: { label: "x", text: "", formula: "", inputs: {} } });
   const second = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
   expect(second.ok && first.ok && second.value.url !== first.value.url).toBe(true);
   expect(fake.expired).toEqual([fake.sessionsCreated[0]]);
@@ -85,7 +85,7 @@ test("if the old checkout was already paid, don't open another one", async () =>
   const { db, owner, policyId } = await setup();
   const fake = fakeGateway({ expireResult: "already_complete" });
   await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
-  await db.insert(le).values({ policyId, type: "correction_charge", amountCents: 2302, effectiveOn: "2026-11-22", explanation: { label: "x", text: "", formula: "", inputs: {} } });
+  await db.insert(le).values({ policyId, type: "correction_charge", amountCents: 2302, postedOn: "2026-11-22", explanation: { label: "x", text: "", formula: "", inputs: {} } });
   expect(await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin)).toMatchObject({ ok: false, error: { code: "payment_confirming" } });
   expect(fake.sessions).toHaveLength(1);
 });

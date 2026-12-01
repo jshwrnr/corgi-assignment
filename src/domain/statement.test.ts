@@ -30,7 +30,7 @@ test("rows written in one transaction (same createdAt) keep insertion order via 
   const p1 = applyDrafts(p0, r1.value.entries, "2026-11-22");
   const sameInstant = "2026-11-22T09:00:00.000Z";
   // Postgres now() gives both rows the same timestamp; feed them in reverse to prove seq decides.
-  const entries = p1.entries.map((e) => (e.effectiveOn === "2026-11-22" ? { ...e, createdAt: sameInstant } : e)).reverse();
+  const entries = p1.entries.map((e) => (e.postedOn === "2026-11-22" ? { ...e, createdAt: sameInstant } : e)).reverse();
   const rows = buildStatement(entries);
   expect(rows.slice(-2).map((r) => r.entry.type)).toEqual(["correction_reversal", "correction_charge"]);
   expect(rows.map((r) => r.runningBalanceCents)).toEqual([180000, 0, 109808, 0, -109808, 2302]);

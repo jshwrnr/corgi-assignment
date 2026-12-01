@@ -180,7 +180,10 @@ export const ledgerEntries = pgTable(
     reversesEntryId: uuid("reverses_entry_id").references((): AnyPgColumn => ledgerEntries.id),
     policyEventId: uuid("policy_event_id").references(() => policyEvents.id),
     paymentId: uuid("payment_id").references(() => payments.id),
-    effectiveOn: calendarDate("effective_on").notNull(),
+    /** The business date it was posted on (the demo clock's "today" at the time). */
+    postedOn: calendarDate("posted_on").notNull(),
+    /** The coverage start date the amount was computed from (charges and their reversals); null otherwise. */
+    coverageEffectiveOn: calendarDate("coverage_effective_on"),
     // No ON DELETE action: ledger rows are never modified, so users with entries can't be deleted.
     createdBy: uuid("created_by").references(() => users.id),
     explanation: jsonb("explanation").$type<Explanation>().notNull(),

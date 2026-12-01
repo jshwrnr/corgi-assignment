@@ -45,7 +45,7 @@ test("posts entries with their event, loads them back in order, balance matches"
     ["premium_charge", 180000], ["endorsement_charge", 109808], ["correction_reversal", -109808], ["correction_charge", 112110],
   ]);
   const last2 = s3!.entries.slice(-2);
-  expect(last2.every((e) => e.policyEventId === posted.eventId && e.effectiveOn === "2026-11-22")).toBe(true);
+  expect(last2.every((e) => e.policyEventId === posted.eventId && e.postedOn === "2026-11-22")).toBe(true);
   expect(last2[0]!.seq).toBeLessThan(last2[1]!.seq);
   expect(s3!.lines.map((l) => l.coverageCode).sort()).toEqual(["cyber", "gl"]);
   expect(computeBalance(s3!.entries).balanceCents).toBe(180000 + 112110);

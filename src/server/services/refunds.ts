@@ -137,6 +137,7 @@ export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: Ca
           amountCents: r.amountCents,
           coverageLineId: null,
           reversesEntryId: null,
+          coverageEffectiveOn: null,
           paymentId: r.id,
           explanation: {
             label: "Refund",

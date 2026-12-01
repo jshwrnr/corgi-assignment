@@ -10,13 +10,14 @@ export function reversalOf(
   coverageCode: CoverageCode,
 ): LedgerEntryDraft {
   const name = COVERAGES[coverageCode].name;
-  const effectiveOn = charge.explanation.inputs.effectiveOn;
-  if (typeof effectiveOn !== "string") throw new Error(`Charge ${charge.id} has no effective date in its explanation`);
+  const effectiveOn = charge.coverageEffectiveOn;
+  if (!effectiveOn) throw new Error(`Charge ${charge.id} has no coverage effective date`);
   return {
     type,
     amountCents: -charge.amountCents,
     coverageLineId: charge.coverageLineId,
     reversesEntryId: charge.id,
+    coverageEffectiveOn: effectiveOn,
     explanation: {
       label: `${name} — ${type === "void_reversal" ? "removed" : "reversed"}`,
       text: `Reverses the ${formatUSD(charge.amountCents)} charge (effective ${formatDate(effectiveOn)})`,

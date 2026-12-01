@@ -82,8 +82,9 @@ test("debrief: correct to Oct 25 → reversal + new charge, line updated, event 
   if (!r.ok) throw new Error(r.error.code);
   expect(r.value).toMatchObject({ oldChargeCents: 109808, newChargeCents: 112110, netCents: 2302 });
   const snap = await loadPolicySnapshot(db, policyId);
-  expect(snap!.entries.slice(-2).map((e) => [e.type, e.amountCents, e.effectiveOn])).toEqual([
-    ["correction_reversal", -109808, "2026-11-22"], ["correction_charge", 112110, "2026-11-22"],
+  // Both posted on Nov 22; the reversal carries the recorded start date, the new charge the corrected one.
+  expect(snap!.entries.slice(-2).map((e) => [e.type, e.amountCents, e.postedOn, e.coverageEffectiveOn])).toEqual([
+    ["correction_reversal", -109808, "2026-11-22", "2026-11-01"], ["correction_charge", 112110, "2026-11-22", "2026-10-25"],
   ]);
   expect(snap!.lines.find((l) => l.id === lineId)!.effectiveOn).toBe("2026-10-25");
   const [ev] = await db.select().from(policyEvents).where(eq(policyEvents.type, "endorsement_corrected"));

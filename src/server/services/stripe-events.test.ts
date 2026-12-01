@@ -32,7 +32,7 @@ test("card payment completes → payment succeeded and one ledger entry", async 
   await handleStripeEvent(db, evt("checkout.session.completed", session({ payment_status: "paid" })), ctx);
   expect(await status(db, paymentId)).toMatchObject({ status: "succeeded", stripePaymentIntentId: "pi_123" });
   const snap = await loadPolicySnapshot(db, policyId);
-  expect(snap!.entries.at(-1)).toMatchObject({ type: "payment", amountCents: -180000, paymentId, effectiveOn: "2026-10-05" });
+  expect(snap!.entries.at(-1)).toMatchObject({ type: "payment", amountCents: -180000, paymentId, postedOn: "2026-10-05", coverageEffectiveOn: null });
   expect(computeBalance(snap!.entries).balanceCents).toBe(0);
   expect((await db.select().from(policyEvents).where(eq(policyEvents.type, "payment_succeeded"))).length).toBe(1);
 });

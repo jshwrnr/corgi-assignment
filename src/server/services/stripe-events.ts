@@ -48,6 +48,7 @@ async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId:
           amountCents: -p.amountCents,
           coverageLineId: null,
           reversesEntryId: null,
+          coverageEffectiveOn: null,
           paymentId: p.id,
           explanation: {
             label: details.method === "card" ? "Payment — card" : "Payment — bank transfer",

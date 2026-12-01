@@ -26,7 +26,7 @@ export async function setAsOfDate(
   const target = parsed.data.asOfOn ?? ctx.today;
 
   const [row] = await db
-    .select({ latest: max(ledgerEntries.effectiveOn) })
+    .select({ latest: max(ledgerEntries.postedOn) })
     .from(ledgerEntries)
     .innerJoin(policies, eq(policies.id, ledgerEntries.policyId))
     .innerJoin(customers, eq(customers.id, policies.customerId))

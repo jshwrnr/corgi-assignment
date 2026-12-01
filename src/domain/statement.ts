@@ -17,7 +17,7 @@ export function buildStatement(entries: LedgerEntry[]): StatementRow[] {
   const reversedBy = new Map<string, string>();
   for (const e of entries) if (e.reversesEntryId) reversedBy.set(e.reversesEntryId, e.id);
 
-  const sorted = [...entries].sort((a, b) => compareDates(a.effectiveOn, b.effectiveOn) || a.seq - b.seq);
+  const sorted = [...entries].sort((a, b) => compareDates(a.postedOn, b.postedOn) || a.seq - b.seq);
   let running = 0;
   return sorted.map((entry) => {
     running += entry.amountCents;

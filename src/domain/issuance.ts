@@ -40,6 +40,7 @@ export function planIssuance(input: {
       type: "premium_charge",
       amountCents: c.amountCents,
       coverageLineId: line.coverageLineId,
+      coverageEffectiveOn: input.startOn,
       reversesEntryId: null,
       explanation: { label: `${COVERAGES[line.coverageCode].name} — premium`, ...c.explanation },
     };

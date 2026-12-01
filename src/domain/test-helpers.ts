@@ -21,7 +21,7 @@ function chargeEntry(id: string, lineId: string, code: CoverageCode, type: "prem
   });
   return {
     id, type, amountCents: c.amountCents, coverageLineId: lineId, reversesEntryId: null,
-    paymentId: null, policyEventId: null, effectiveOn, createdAt: nextCreatedAt(), seq: nextSeq(),
+    paymentId: null, policyEventId: null, postedOn: effectiveOn, coverageEffectiveOn: effectiveOn, createdAt: nextCreatedAt(), seq: nextSeq(),
     explanation: { label: `${COVERAGES[code].name} — ${type === "premium_charge" ? "premium" : "endorsement"}`, ...c.explanation },
   };
 }
@@ -29,7 +29,7 @@ function chargeEntry(id: string, lineId: string, code: CoverageCode, type: "prem
 function paymentEntry(id: string, amountCents: Cents, paymentId: string, effectiveOn: CalendarDate): LedgerEntry {
   return {
     id, type: "payment", amountCents: -amountCents, coverageLineId: null, reversesEntryId: null,
-    paymentId, policyEventId: null, effectiveOn, createdAt: nextCreatedAt(), seq: nextSeq(),
+    paymentId, policyEventId: null, postedOn: effectiveOn, coverageEffectiveOn: null, createdAt: nextCreatedAt(), seq: nextSeq(),
     explanation: { label: "Payment", text: `Payment received`, formula: "payment", inputs: { amountCents } },
   };
 }
@@ -51,10 +51,10 @@ export function debriefPolicy(opts: { paid?: boolean } = {}): PolicySnapshot {
   };
 }
 
-export function applyDrafts(policy: PolicySnapshot, drafts: LedgerEntryDraft[], effectiveOn: CalendarDate, opts: { policyEventId?: string } = {}): PolicySnapshot {
+export function applyDrafts(policy: PolicySnapshot, drafts: LedgerEntryDraft[], postedOn: CalendarDate, opts: { policyEventId?: string } = {}): PolicySnapshot {
   const added: LedgerEntry[] = drafts.map((d) => ({
     ...d, id: `d_${++idCounter}`, paymentId: null, policyEventId: opts.policyEventId ?? null,
-    effectiveOn, createdAt: nextCreatedAt(), seq: nextSeq(),
+    postedOn, createdAt: nextCreatedAt(), seq: nextSeq(),
   }));
   return { ...policy, entries: [...policy.entries, ...added] };
 }

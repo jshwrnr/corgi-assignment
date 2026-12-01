@@ -12,8 +12,5 @@ export function chargeInForce(policy: PolicySnapshot, coverageLineId: string): L
 
 /** A line's current effective date: the one its charge in force was computed from. */
 export function currentEffectiveOn(policy: PolicySnapshot, coverageLineId: string): CalendarDate | null {
-  const charge = chargeInForce(policy, coverageLineId);
-  const fromCharge = charge?.explanation.inputs.effectiveOn;
-  if (typeof fromCharge === "string") return fromCharge;
-  return policy.lines.find((l) => l.id === coverageLineId)?.effectiveOn ?? null;
+  return chargeInForce(policy, coverageLineId)?.coverageEffectiveOn ?? policy.lines.find((l) => l.id === coverageLineId)?.effectiveOn ?? null;
 }

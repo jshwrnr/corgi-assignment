@@ -21,7 +21,7 @@ export function LedgerTable({ entries }: { entries: LedgerEntry[] }) {
       <TableBody>
         {rows.map(({ entry, runningBalanceCents, isReversed }) => (
           <TableRow key={entry.id}>
-            <TableCell className="align-top tabular-nums text-muted-foreground">{formatDate(entry.effectiveOn)}</TableCell>
+            <TableCell className="align-top tabular-nums text-muted-foreground">{formatDate(entry.postedOn)}</TableCell>
             <TableCell className="whitespace-normal">
               <p className={cn("font-medium", isReversed && "text-muted-foreground line-through")}>{entry.explanation.label}</p>
               <p className="text-xs text-muted-foreground">{entry.explanation.text}</p>

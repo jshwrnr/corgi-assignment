@@ -22,7 +22,7 @@ function Row({ row, events }: { row: StatementRow; events: Map<string, PolicyEve
     <details className="group border-b last:border-b-0">
       <summary className="flex cursor-pointer list-none items-start gap-3 py-3 [&::-webkit-details-marker]:hidden">
         <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
-        <span className="w-24 shrink-0 text-sm tabular-nums text-muted-foreground">{formatDate(entry.effectiveOn)}</span>
+        <span className="w-24 shrink-0 text-sm tabular-nums text-muted-foreground">{formatDate(entry.postedOn)}</span>
         <span className={cn("flex-1 text-sm font-medium", isReversed && "text-muted-foreground line-through")}>
           {entry.explanation.label}
           {isReversed && <span className="ml-2 text-xs font-normal no-underline">(reversed)</span>}

@@ -52,7 +52,8 @@ export async function postChange(
         reversesEntryId: d.reversesEntryId,
         paymentId: d.paymentId ?? null,
         policyEventId: event.id,
-        effectiveOn: args.asOf,
+        postedOn: args.asOf,
+        coverageEffectiveOn: d.coverageEffectiveOn,
         createdBy: args.actorId,
         explanation: d.explanation,
       })

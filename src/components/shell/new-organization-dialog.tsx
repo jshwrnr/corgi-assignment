@@ -27,7 +27,7 @@ const FOR: Record<Who, { landOn: string; description: string; placeholder: strin
   owner: {
     landOn: "/portal/coverage",
     description: "Another business of yours, with its own policies and billing. Your broker sees it and can insure it.",
-    placeholder: "Brightside Coffee Co.",
+    placeholder: "e.g. Second Street Café",
   },
 };
 

@@ -58,7 +58,7 @@ export const COVERAGES: Record<CoverageCode, CoverageDefinition> = {
     name: "Increased Limits",
     kind: "addon",
     annualPremiumCents: 60000,
-    limitText: "Raises General Liability to $2M / $4M",
+    limitText: "$2M per occurrence / $4M aggregate (General Liability)",
     deductibleCents: null,
     description: "Doubles your General Liability limits for bigger contracts.",
     covers: ["The same claims as General Liability, up to $2M per occurrence / $4M in total"],

@@ -119,9 +119,11 @@ export async function startCheckout(
       await db.update(payments).set({ stripeCheckoutSessionId: session.id, stripeCheckoutUrl: session.url }).where(eq(payments.id, d.paymentId));
       return ok({ url: session.url });
     } catch (e) {
+      // The customer sees the reason, so it stays plain; the detail goes to the server log.
+      console.error("Couldn't create a Stripe Checkout session", e);
       await db
         .update(payments)
-        .set({ status: "failed", failureKind: "error", failureReason: `Couldn't open the payment page: ${e instanceof Error ? e.message : "unknown error"}` })
+        .set({ status: "failed", failureKind: "error", failureReason: "The payment page couldn't be opened. Nothing was charged." })
         .where(eq(payments.id, d.paymentId));
       return err("stripe_unavailable", "We couldn't open the payment page. Please try again.");
     }

@@ -89,7 +89,8 @@ async function loadPolicyView(db: DbOrTx, policyId: string, allowed: (customer: 
       .from(policyEvents)
       .leftJoin(users, eq(users.id, policyEvents.actorUserId))
       .where(eq(policyEvents.policyId, policyId))
-      .orderBy(desc(policyEvents.seq)),
+      // Newest first. Events from one transaction share created_at; seq keeps their insertion order.
+      .orderBy(desc(policyEvents.createdAt), desc(policyEvents.seq)),
     db.select().from(payments).where(eq(payments.policyId, policyId)).orderBy(desc(payments.createdAt)),
   ]);
   if (!snapshot) return null;

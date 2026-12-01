@@ -1,6 +1,6 @@
 # Sandbox integration evidence
 
-**Live in the app (best evidence):** log in as the broker → **Integrations**. Every Stripe webhook received (`checkout.session.completed`, `payment_intent.payment_failed`, `refund.created`, `charge.refunded`, …) and every Resend send (`email.sent` / `email.failed`) is listed with its id, linked policy and full payload. Rows created by the demo seed are labelled "Seeded demo data"; everything else came from Stripe or Resend.
+**Live in the app (best evidence):** log in as the broker → **Integrations**. Every Stripe webhook received (`checkout.session.completed`, `payment_intent.payment_failed`, `refund.created`, `charge.refunded`, …) and every Resend send (`email.sent` / `email.failed`) is listed with its id, linked policy and full payload. Rows created by the demo seed have event ids starting `evt_seed_`; everything else came from Stripe or Resend.
 
 ## Screenshots from the live app
 

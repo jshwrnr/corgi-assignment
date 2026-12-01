@@ -110,14 +110,14 @@ test("C1: Brightside (seeded declined card) can pay — the seeded checkout page
   expect(r.ok).toBe(true);
 });
 
-test("I3/M1: seeded payments carry their seeded dates and say they are seeded", async () => {
+test("I3/M1: seeded payments carry their seeded dates and don't claim to have gone through Stripe", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const maple = await getPortalByEmail(db, "owner@mapleandrye.test");
   const paid = maple.policies[0]!.payments.filter((p) => p.status === "succeeded").map((p) => p.createdAt.slice(0, 10)).sort();
   expect(paid).toEqual(["2026-10-01", "2026-11-01"]);
   const entry = maple.policies[0]!.snapshot.entries.find((e) => e.type === "payment")!;
-  expect(entry.explanation.text).toContain("seeded demo payment");
+  expect(entry.explanation.text).toMatch(/^You paid \$[\d,]+\.\d{2} by card\.$/);
   expect((await db.select().from(policies)).length).toBe(3);
   expect((await db.select().from(payments).where(and(eq(payments.direction, "in")))).length).toBeGreaterThan(0);
 });

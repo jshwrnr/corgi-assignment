@@ -153,7 +153,7 @@ export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: Ca
           explanation: {
             label: "Refund",
             text: refundId?.includes("_seed_")
-              ? `We refunded ${formatUSD(r.amountCents)} to the card or account you paid with (seeded demo refund — no money moved).`
+              ? `We refunded ${formatUSD(r.amountCents)} to the card or account you paid with.`
               : `We refunded ${formatUSD(r.amountCents)} to the card or account you paid with, through Stripe.`,
             formula: "+(amount refunded)",
             inputs: { amountCents: r.amountCents, stripeRefundId: refundId ?? "", refundedFromPaymentIntentId: source?.stripePaymentIntentId ?? "" },

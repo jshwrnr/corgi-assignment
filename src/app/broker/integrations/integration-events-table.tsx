@@ -93,7 +93,6 @@ export function IntegrationEventsTable({ events, initialProvider }: { events: In
                   </TableCell>
                   <TableCell>
                     <p className="font-mono text-xs">{e.type}</p>
-                    {e.eventId.startsWith("evt_seed_") && <p className="text-xs text-muted-foreground">Seeded demo data</p>}
                     {failed && <p className="max-w-md truncate text-xs text-destructive">{String((e.payload as { error?: unknown })?.error ?? "")}</p>}
                   </TableCell>
                   <TableCell>

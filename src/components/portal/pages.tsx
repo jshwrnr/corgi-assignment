@@ -73,14 +73,16 @@ export function CoverageListBody({ portal, basePath, replaceNav }: Props) {
   );
 }
 
-/** One policy's coverage: term, coverages with limits, and a short "what you owe" card linking to its billing. */
+/** One policy's coverage: a short "what you owe" card linking to its billing (only when something is owed or credited), then term and coverages. */
 export function CoveragePolicyBody(props: PolicyPageProps) {
   const { view, basePath, readOnly, replaceNav } = props;
   return (
     <>
       <PolicyPageHeading {...props} section="Coverage" description={COVERAGE_DESCRIPTION} />
+      {(view.balance.amountDueCents > 0 || view.balance.creditCents > 0) && (
+        <AmountDueCard view={view} readOnly={readOnly} compact billingHref={`${basePath}/billing/${view.snapshot.id}`} replaceNav={replaceNav} />
+      )}
       <CoverageOverview view={view} />
-      <AmountDueCard view={view} readOnly={readOnly} compact billingHref={`${basePath}/billing/${view.snapshot.id}`} replaceNav={replaceNav} />
     </>
   );
 }

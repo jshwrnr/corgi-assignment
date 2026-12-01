@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { payments } from "@/db/schema";
+import { loadPolicySnapshot } from "../ledger/snapshot";
 import { fakeGateway } from "../stripe/fake-gateway";
 import { createTestDb } from "../test-db";
 import { cancelPolicy } from "./cancellation";
 import { closeOpenCheckouts, startCheckout } from "./checkout";
+import { addEndorsement, voidEndorsement } from "./endorsements";
 import { addCustomer, ownerOf } from "./fixtures";
 import { issuePolicy } from "./policies";
 
@@ -114,7 +116,7 @@ test("cancelling closes the open payment page; the customer then pays the new am
   // GL $1,800 + Cyber $1,200 from Oct 1; cancelled from Apr 1: 183 unearned days → $902.47 + $601.64 credited.
   const c = await cancelPolicy(db, broker, { policyId, cancelOn: "2027-04-01", reason: "Closed", expectedTotalCreditCents: 90247 + 60164, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-01" });
   if (!c.ok) throw new Error(c.error.code);
-  await closeOpenCheckouts(db, fake.gateway, policyId);
+  await closeOpenCheckouts(db, fake.gateway, policyId, "the policy was cancelled");
   expect(fake.expired).toEqual([fake.sessionsCreated[0]]);
   const [old] = await db.select().from(payments).where(eq(payments.policyId, policyId));
   expect(old).toMatchObject({ status: "failed", failureKind: "replaced", checkoutClosedAt: expect.any(Date) });
@@ -122,4 +124,22 @@ test("cancelling closes the open payment page; the customer then pays the new am
   const again = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
   expect(again.ok).toBe(true);
   expect(fake.sessions.at(-1)!.amountCents).toBe(300000 - 90247 - 60164);
+});
+
+test("removing coverage closes the open payment page, saying why, so the customer can't pay for coverage they no longer have", async () => {
+  const { db, broker, owner, policyId } = await setup();
+  // HNOA $420/yr from Nov 1: 334 of 365 days → $384.33.
+  const added = await addEndorsement(db, broker, { policyId, coverageCode: "hnoa", effectiveOn: "2026-11-01", expectedChargeCents: 38433, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-01" });
+  if (!added.ok) throw new Error(added.error.code);
+  const fake = fakeGateway();
+  await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
+  expect(fake.sessions[0]!.amountCents).toBe(300000 + 38433);
+
+  const charge = (await loadPolicySnapshot(db, policyId))!.entries.find((e) => e.type === "endorsement_charge")!;
+  const voided = await voidEndorsement(db, broker, { policyId, coverageLineId: added.value.lineId, reason: "Added by mistake", expectedChargeEntryId: charge.id, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-02" });
+  if (!voided.ok) throw new Error(voided.error.code);
+  await closeOpenCheckouts(db, fake.gateway, policyId, "coverage was removed");
+  expect(fake.expired).toEqual([fake.sessionsCreated[0]]);
+  const [old] = await db.select().from(payments).where(eq(payments.policyId, policyId));
+  expect(old).toMatchObject({ status: "failed", failureKind: "replaced", failureReason: "Closed: coverage was removed, so the amount due changed." });
 });

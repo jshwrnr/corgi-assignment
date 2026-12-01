@@ -34,7 +34,7 @@ test("pro-rata credits for each coverage; policy marked cancelled", async () => 
   const r = await cancelPolicy(db, broker, cancel(policyId), ctx);
   if (!r.ok) throw new Error(r.error.code);
   expect(r.value.lines.map((l) => [l.coverageCode, l.creditCents])).toEqual([["gl", 90247], ["cyber", 60164]]);
-  // Nothing was paid yet (payments arrive in M4), so the earned premium is still due.
+  // Nothing was paid yet, so the earned premium is still due (and there's nothing to refund).
   expect(r.value).toMatchObject({ totalCreditCents: 150411, balanceBeforeCents: 292110, balanceAfterCents: 141699, amountDueCents: 141699, refundDueCents: 0 });
   const [p] = await db.select().from(policies).where(eq(policies.id, policyId));
   expect(p).toMatchObject({ status: "cancelled", cancelledOn: "2027-04-01" });

@@ -146,13 +146,14 @@ async function closeSessions(db: AppDb, gateway: PaymentsGateway, sessions: { pa
 }
 
 /**
- * After a change that alters what's due (a cancellation), closes every payment page that could still take the old
- * amount. A page already paid is left to its webhook, which books the payment (and refunds it if the policy is cancelled).
- * Called by the system after the change is saved, so no actor check.
+ * After a broker's change alters what's due (coverage added, removed or re-dated, or the policy cancelled), closes
+ * every payment page that could still take the old amount; the customer's next "Pay" opens one at the new amount.
+ * A page already paid is left to its webhook, which books the payment (and refunds it if the policy is cancelled).
+ * Called by the system after the change is saved, so no actor check. `what` completes "Closed: … , so the amount due changed."
  */
-export async function closeOpenCheckouts(db: AppDb, gateway: PaymentsGateway, policyId: string): Promise<void> {
+export async function closeOpenCheckouts(db: AppDb, gateway: PaymentsGateway, policyId: string, what: string): Promise<void> {
   const rows = await db.select().from(payments).where(eq(payments.policyId, policyId));
   for (const p of payableSessions(rows)) {
-    await closeSessions(db, gateway, [{ paymentId: p.id, sessionId: p.stripeCheckoutSessionId! }], "Closed: the policy was cancelled, so the amount due changed.");
+    await closeSessions(db, gateway, [{ paymentId: p.id, sessionId: p.stripeCheckoutSessionId! }], `Closed: ${what}, so the amount due changed.`);
   }
 }

@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { payments, policies } from "@/db/schema";
 import { err, type Result } from "@/domain/result";
 import type { PolicySnapshot } from "@/domain/types";
 import { canSeePolicy } from "../auth/access";
@@ -27,3 +29,14 @@ export function withLockedPolicy<T>(
 }
 
 export const STALE_PREVIEW_MESSAGE = "This policy changed while you were looking. We've refreshed the numbers — please check them again.";
+
+/**
+ * For webhooks: lock a payment (or refund) row, then its policy, so booking it can't interleave with a broker's change
+ * (which holds the policy lock while it plans from the balance). Always payment first, then policy.
+ */
+export async function lockPayment(tx: Tx, paymentId: string) {
+  const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).limit(1).for("update");
+  if (!payment) return null;
+  await tx.select({ id: policies.id }).from(policies).where(eq(policies.id, payment.policyId)).for("update");
+  return payment;
+}

@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { integrationEvents, payments, policies } from "@/db/schema";
+import { integrationEvents, payments } from "@/db/schema";
 import type { CalendarDate } from "@/domain/dates";
 import { redactEmailsDeep } from "@/lib/redact";
 import { isSeededId } from "@/lib/seeded-id";
 import { formatUSD } from "@/domain/money";
-import type { AppDb, Tx } from "../db-types";
+import type { AppDb } from "../db-types";
 import { postChange } from "../ledger/post";
+import { lockPayment } from "./locked";
 import { organizationOfPolicy } from "./organization-of-policy";
 import type { PaymentsGateway } from "../stripe/gateway";
 import { failRefund, refundCancelledPolicyCredit, succeedRefund } from "./refunds";
@@ -25,14 +26,6 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 
 function paymentIdOf(o: Obj): string | null {
   return uuid(meta(o).paymentId) ?? uuid(meta(o).refundPaymentId) ?? uuid(o.client_reference_id);
-}
-
-async function lockPayment(tx: Tx, paymentId: string) {
-  const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).limit(1).for("update");
-  if (!payment) return null;
-  // Lock the policy too, so a payment can't interleave with a broker's change.
-  await tx.select({ id: policies.id }).from(policies).where(eq(policies.id, payment.policyId)).for("update");
-  return payment;
 }
 
 async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId: string | null; method: "card" | "bank" }, asOf: CalendarDate): Promise<string | null> {

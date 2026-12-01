@@ -14,7 +14,7 @@ import type { AppDb, Tx } from "../db-types";
 import { postChange } from "../ledger/post";
 import { loadPolicySnapshot } from "../ledger/snapshot";
 import { RefundRejectedError, type PaymentsGateway } from "../stripe/gateway";
-import { STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
+import { lockPayment, STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
 
 export const refundCreditInput = z.object({ policyId: z.uuid(), expectedCreditCents: z.number().int(), idempotencyKey });
 
@@ -26,7 +26,7 @@ export interface RefundOutcome {
 type Planned = { refundPaymentId: string; paymentIntentId: string; amountCents: Cents }[];
 
 /** Under the policy lock: plans the refund (see `planRefund`) and records new parts as pending refunds. Never calls Stripe. */
-async function recordRefunds(tx: Tx, snapshot: PolicySnapshot, expectedCreditCents: Cents | null): Promise<Result<Planned>> {
+export async function recordRefunds(tx: Tx, snapshot: PolicySnapshot, expectedCreditCents: Cents | null): Promise<Result<Planned>> {
   const rows = await tx.select().from(payments).where(eq(payments.policyId, snapshot.id));
   const credit = -computeBalance(snapshot.entries).balanceCents;
   const plan = planRefund(
@@ -121,8 +121,8 @@ export async function refundCancelledPolicyCredit(db: AppDb, gateway: PaymentsGa
  */
 export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: CalendarDate, stripeRefundId?: string | null): Promise<string | null> {
   return db.transaction(async (tx) => {
-    const [r] = await tx.select().from(payments).where(and(eq(payments.id, refundPaymentId), eq(payments.direction, "out"))).limit(1).for("update");
-    if (!r || r.status === "succeeded") return null;
+    const r = await lockPayment(tx, refundPaymentId);
+    if (!r || r.direction !== "out" || r.status === "succeeded") return null;
     const [source] = r.refundsPaymentId ? await tx.select().from(payments).where(eq(payments.id, r.refundsPaymentId)).limit(1) : [];
     const refundId = r.stripeRefundId ?? stripeRefundId ?? null;
     await tx.update(payments).set({ status: "succeeded", succeededAt: new Date(), failureReason: null, stripeRefundId: refundId }).where(eq(payments.id, r.id));

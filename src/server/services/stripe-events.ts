@@ -137,10 +137,17 @@ export async function handleStripeEvent(
   }
 
   /** A payment was booked. If the policy was cancelled meanwhile, the money it leaves over goes straight back. */
-  const afterPayment = async (policyId: string) => {
-    await notify?.paymentReceived(policyId, paymentId!);
-    const refund = gateway ? await refundCancelledPolicyCredit(db, gateway, policyId, ctx.asOf) : null;
-    for (const part of refund?.parts ?? []) if (part.status === "succeeded") await notify?.refundSent(policyId, part.refundPaymentId);
+  /**
+   * After a success event: tell the customer if the payment was newly booked, then, on every delivery (so a retried
+   * webhook finishes the job), refund what a cancelled policy no longer needs. The refund check is safe to repeat.
+   */
+  const afterPayment = async (newlyBookedPolicyId: string | null) => {
+    if (newlyBookedPolicyId) await notify?.paymentReceived(newlyBookedPolicyId, paymentId!);
+    if (!gateway) return;
+    const [p] = await db.select({ policyId: payments.policyId, status: payments.status }).from(payments).where(eq(payments.id, paymentId!)).limit(1);
+    if (!p || p.status !== "succeeded") return;
+    const refund = await refundCancelledPolicyCredit(db, gateway, p.policyId, ctx.asOf);
+    for (const part of refund?.parts ?? []) if (part.status === "succeeded") await notify?.refundSent(p.policyId, part.refundPaymentId);
   };
 
   if (paymentId) {
@@ -148,12 +155,12 @@ export async function handleStripeEvent(
       case "checkout.session.completed":
         if (o.payment_status === "paid") {
           const policyId = await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "card" }, ctx.asOf);
-          if (policyId) await afterPayment(policyId);
+          await afterPayment(policyId);
         } else await markProcessing(db, paymentId, str(o.payment_intent));
         break;
       case "checkout.session.async_payment_succeeded": {
         const policyId = await succeed(db, paymentId, { paymentIntentId: str(o.payment_intent), method: "bank" }, ctx.asOf);
-        if (policyId) await afterPayment(policyId);
+        await afterPayment(policyId);
         break;
       }
       case "checkout.session.async_payment_failed":

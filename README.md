@@ -60,7 +60,7 @@ src/app/        /login · /broker/* (broker only) · /portal/* (policyholder onl
 src/db/         Drizzle schema + migrations (Neon Postgres)
 ```
 
-Every ledger write runs in one transaction with `SELECT … FOR UPDATE` on the policy, is idempotent by key (double clicks post once), and carries the event that caused it. Services are tested against an in-memory Postgres (PGlite) with the real migrations; the domain has its own unit tests (192 tests in total).
+Every ledger write runs in one transaction with `SELECT … FOR UPDATE` on the policy, is idempotent by key (double clicks post once), and carries the event that caused it. Services are tested against an in-memory Postgres (PGlite) with the real migrations; the domain has its own unit tests. Run `npm test`; `npm run test:tz` reruns the date and money tests in four time zones.
 
 ## Integrations: live vs simulated
 
@@ -71,7 +71,7 @@ Every ledger write runs in one transaction with `SELECT … FOR UPDATE` on the p
 | Neon Postgres | Live |
 | Demo clock, seeded customers and their seeded payments (`pi_seed_…`), price list | Simulated |
 
-Evidence: the broker's **Integrations** page lists every Stripe webhook and Resend send with ids and payloads (seeded rows are labelled); the customer's **Documents** page shows each email. See [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+Evidence: the broker's **Integrations** page lists every Stripe webhook and Resend send with ids and payloads (seeded rows have ids starting `evt_seed_`); the customer's **Documents** page shows each email. See [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 ## Decisions and trade-offs
 
@@ -89,7 +89,7 @@ See [`docs/DECISIONS.md`](docs/DECISIONS.md). Highlights: append-only ledger wit
 - Correcting the same endorsement repeatedly (always reverses the latest charge) and in either direction.
 - Corrections after payment (amount due or credit), voiding coverage added by mistake, re-adding it later.
 - Cancelling before an endorsement started (its full charge is credited); cancelling with unpaid premium (earned premium stays due).
-- Leap-year and short terms; 1-day policies; time-zone-safe dates (tests run under several `TZ`s).
+- Leap-year and short terms; 1-day policies; time-zone-safe dates (`npm run test:tz` runs the date and money tests from UTC−8 to UTC+14).
 - Two brokers changing the same policy (row lock + stale-preview check); double-clicks (idempotency keys, scoped to the user, action and policy).
 - Stripe: duplicate and out-of-order webhooks (including a bank failure reported before the session's), a crash mid-webhook (reprocessed on retry), declined cards, abandoned or outdated checkout pages (closed before a new one opens, and on cancellation — no double payment), money arriving after cancellation (refunded automatically), a refund call that times out (resent with the same Stripe key — never refunded twice), refunds split across payments.
 - Emails never block or fail an action; a failed send is logged.

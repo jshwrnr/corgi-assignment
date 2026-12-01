@@ -114,8 +114,7 @@ function TotalDue({ policies }: { policies: PolicyView[] }) {
 }
 
 /** Billing home when the business has several policies: the total owed, then one row per policy. */
-export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Props) {
-  const latest = latestPayment(portal.policies.flatMap((p) => p.payments));
+export function BillingListBody({ portal, basePath, replaceNav }: Props) {
   return (
     <>
       <PageTitle title="Billing" description={BILLING_DESCRIPTION} />
@@ -123,8 +122,6 @@ export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Prop
         <NoPolicy />
       ) : (
         <>
-          {/* Stripe Checkout pages opened before billing moved per policy still return here. */}
-          {!readOnly && <CheckoutReturn latest={latest} />}
           <TotalDue policies={portal.policies} />
           <PoliciesTable policies={portal.policies} sectionHref={`${basePath}/billing`} show="balance" replace={replaceNav} />
         </>

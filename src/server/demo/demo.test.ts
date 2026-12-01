@@ -86,7 +86,7 @@ function strictStripe(): PaymentsGateway {
   };
 }
 
-test("C1: refunding a seeded payment is simulated instead of calling Stripe with a fake id", async () => {
+test("refunding a seeded payment is simulated instead of calling Stripe with a fake id", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const maple = await getPortalByEmail(db, "owner@mapleandrye.test");
@@ -100,7 +100,7 @@ test("C1: refunding a seeded payment is simulated instead of calling Stripe with
   expect(computeBalance((await loadPolicySnapshot(db, v.snapshot.id))!.entries).balanceCents).toBe(0);
 });
 
-test("C1: Brightside (seeded declined card) can pay — the seeded checkout page is closed locally", async () => {
+test("Brightside (seeded declined card) can pay — the seeded checkout page is closed locally", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const bright = await getPortalByEmail(db, "owner@brightside.test");
@@ -110,7 +110,7 @@ test("C1: Brightside (seeded declined card) can pay — the seeded checkout page
   expect(r.ok).toBe(true);
 });
 
-test("I3/M1: seeded payments carry their seeded dates and don't claim to have gone through Stripe", async () => {
+test("seeded payments carry their seeded dates and don't claim to have gone through Stripe", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const maple = await getPortalByEmail(db, "owner@mapleandrye.test");

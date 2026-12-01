@@ -18,7 +18,7 @@ export const cancelPolicyInput = z.object({
   idempotencyKey,
 });
 
-/** Spec §5.8: pro-rata credit of unearned premium. The Stripe refund of any credit is added in Milestone 4. */
+/** Pro-rata credit of unearned premium (spec §5.8). The cancel action then refunds any credit left through Stripe. */
 export async function cancelPolicy(
   db: AppDb,
   actor: SessionUser,

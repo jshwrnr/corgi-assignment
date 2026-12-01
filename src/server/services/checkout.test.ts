@@ -65,7 +65,7 @@ test("guards: only the policy's owner, only when something is due", async () => 
 
 import { ledgerEntries as le } from "@/db/schema";
 
-test("I1: if the amount due changed, the old checkout is closed and a new one opens at the new amount", async () => {
+test("if the amount due changed, the old checkout is closed and a new one opens at the new amount", async () => {
   const { db, owner, policyId } = await setup();
   const fake = fakeGateway();
   const first = await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
@@ -79,7 +79,7 @@ test("I1: if the amount due changed, the old checkout is closed and a new one op
   expect(rows.map((r) => [r.amountCents, r.status, r.failureKind]).sort()).toEqual([[300000, "failed", "replaced"], [302302, "pending", null]].sort());
 });
 
-test("I1: if the old checkout was already paid, don't open another one", async () => {
+test("if the old checkout was already paid, don't open another one", async () => {
   const { db, owner, policyId } = await setup();
   const fake = fakeGateway({ expireResult: "already_complete" });
   await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
@@ -88,7 +88,7 @@ test("I1: if the old checkout was already paid, don't open another one", async (
   expect(fake.sessions).toHaveLength(1);
 });
 
-test("I2: after a declined card, the old checkout is closed before a new one opens (no double payment)", async () => {
+test("after a declined card, the old checkout is closed before a new one opens (no double payment)", async () => {
   const { db, owner, policyId } = await setup();
   const fake = fakeGateway();
   await startCheckout(db, fake.gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, origin);
@@ -98,7 +98,7 @@ test("I2: after a declined card, the old checkout is closed before a new one ope
   expect(fake.sessions).toHaveLength(2);
 });
 
-test("I3: a payment stuck without a checkout page (crash) is retried with the same Stripe key", async () => {
+test("a payment stuck without a checkout page (crash) is retried with the same Stripe key", async () => {
   const { db, owner, policyId } = await setup();
   const [stuck] = await db.insert(payments).values({ policyId, direction: "in", amountCents: 300000, status: "pending", createdAt: new Date(Date.now() - 120_000) }).returning();
   const fake = fakeGateway();

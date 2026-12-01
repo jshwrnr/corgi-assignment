@@ -1,5 +1,5 @@
 {
-  "name": "policyline",
+  "name": "corgi-assignment",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:tz": "for tz in UTC America/Los_Angeles Asia/Jerusalem Pacific/Kiritimati; do TZ=$tz vitest run src/domain src/lib || exit 1; done",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts"

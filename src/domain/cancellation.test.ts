@@ -13,7 +13,7 @@ test("cancel after endorsement + correction, fully paid → pro-rata refund", ()
   expect(r.value.preview.lines.map((l) => [l.coverageCode, l.unearnedDays, l.creditCents])).toEqual([["gl", 183, 90247], ["cyber", 183, 60164]]);
   expect(r.value.preview).toMatchObject({ totalCreditCents: 150411, balanceBeforeCents: 0, balanceAfterCents: -150411, refundDueCents: 150411, amountDueCents: 0 });
   expect(r.value.entries.map((e) => [e.type, e.amountCents])).toEqual([["cancellation_credit", -90247], ["cancellation_credit", -60164]]);
-  expect(r.value.entries[0]!.explanation.text).toBe("Unearned General Liability: $1,800/yr × 183 of 365 days = $902.47");
+  expect(r.value.entries[0]!.explanation.text).toBe("Unearned: $1,800/yr × 183 of 365 days = $902.47");
 });
 
 test("cancel before the endorsement starts credits its full charge", () => {

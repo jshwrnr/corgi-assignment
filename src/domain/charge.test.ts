@@ -10,7 +10,7 @@ test("cyber endorsement charge matches the debrief example", () => {
   expect(c.amountCents).toBe(109808);
   expect(c.coveredDays).toBe(334);
   expect(c.yearDays).toBe(365);
-  expect(c.explanation.text).toBe("Cyber add-on, $1,200/yr × 334 of 365 days = $1,098.08");
+  expect(c.explanation.text).toBe("$1,200/yr × 334 of 365 days = $1,098.08");
   expect(c.explanation.inputs).toMatchObject({
     annualPremiumCents: 120000, coveredDays: 334, yearDays: 365,
     effectiveOn: "2026-11-01", policyEndOn: "2027-10-01",

@@ -11,8 +11,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { IntegrationEventRow } from "@/server/services/evidence";
 import { EventPayloadDialog } from "./event-payload-dialog";
+import { formatMoment } from "@/lib/date-time";
 
-const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }).format(new Date(iso));
+const when = (iso: string) => formatMoment(iso, "withSeconds");
 
 export type ProviderFilter = "all" | IntegrationEventRow["provider"];
 type Sort = "newest" | "oldest";

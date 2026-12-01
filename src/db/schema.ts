@@ -135,6 +135,8 @@ export const policyEvents = pgTable(
     before: jsonb("before"),
     after: jsonb("after"),
     createdAt: createdAt(),
+    /** Insertion order. Events written in one transaction (e.g. Reset demo) share created_at; seq keeps their order. */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
   },
   (t) => [index("policy_events_policy_idx").on(t.policyId)],
 );

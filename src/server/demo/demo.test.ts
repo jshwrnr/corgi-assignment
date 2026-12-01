@@ -121,3 +121,21 @@ test("I3/M1: seeded payments carry their seeded dates and say they are seeded", 
   expect((await db.select().from(policies)).length).toBe(3);
   expect((await db.select().from(payments).where(and(eq(payments.direction, "in")))).length).toBeGreaterThan(0);
 });
+
+test("Reset demo never moves the clock back before another organization's newest entry", async () => {
+  const { db, broker } = await createTestDb();
+  const { createOrganization } = await import("../services/organizations");
+  const { addCustomer } = await import("../services/fixtures");
+  const { issuePolicy } = await import("../services/policies");
+  const org = await createOrganization(db, broker, { name: "Other Brokerage", idempotencyKey: crypto.randomUUID() });
+  if (!org.ok) throw new Error(org.error.code);
+  const other = { ...broker, organizationId: org.value.id };
+  const customerId = await addCustomer(db, other, "Elsewhere LLC");
+  const issued = await issuePolicy(db, other, { customerId, startOn: "2026-12-10", endOn: "2027-12-10", addOns: [], idempotencyKey: crypto.randomUUID() }, { asOf: "2026-12-10" });
+  expect(issued.ok).toBe(true);
+
+  expect(await resetDemo(db, broker)).toMatchObject({ ok: true });
+  const [clock] = await db.select().from(settings).where(eq(settings.id, 1));
+  expect(clock!.asOfOn).toBe("2026-12-10");
+  expect(DEMO_AS_OF_TEST < "2026-12-10").toBe(true);
+});

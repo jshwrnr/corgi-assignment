@@ -4,7 +4,8 @@ import { notifier } from "@/server/email";
 import { getEnv } from "@/env";
 import { handleStripeEvent, type StripeEventLike } from "@/server/services/stripe-events";
 import { getAsOfDate } from "@/server/settings";
-import { stripe } from "@/server/stripe/stripe-gateway";
+import { withSeedSupport } from "@/server/stripe/seed-gateway";
+import { stripe, stripeGateway } from "@/server/stripe/stripe-gateway";
 
 /** Stripe → app. The raw body is verified against the webhook signing secret before anything is trusted. */
 export async function POST(request: Request) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
           },
         }
       : undefined,
+    withSeedSupport(stripeGateway),
   );
 
   return Response.json({ received: true, duplicate: result.duplicate });

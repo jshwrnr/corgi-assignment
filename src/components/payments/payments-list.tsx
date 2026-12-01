@@ -6,8 +6,9 @@ import { TitledSection } from "@/components/titled-section";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PaymentView } from "@/server/services/policy-view";
 import { PaymentStatusBadge } from "./payment-status-badge";
+import { formatMoment } from "@/lib/date-time";
 
-const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const when = (iso: string) => formatMoment(iso);
 
 /** Every payment attempt and refund, including pending and failed ones (which never touch the balance). */
 export function PaymentsList({ payments }: { payments: PaymentView[] }) {

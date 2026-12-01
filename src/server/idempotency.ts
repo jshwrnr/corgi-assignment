@@ -6,11 +6,19 @@ import type { Tx } from "./db-types";
 /**
  * Runs `run` at most once per key. A repeat with the same key returns the stored result.
  * Failed results aren't stored, so the same key can be retried after fixing the input.
+ *
+ * The key is stored together with who sent it, the action and its target (`scope`), so a key can only
+ * replay the very request it was first used for: never another user's, another action's or another policy's result.
  */
-export async function withIdempotency<T>(tx: Tx, key: string, action: string, run: () => Promise<Result<T>>): Promise<Result<T>> {
+export async function withIdempotency<T>(
+  tx: Tx,
+  args: { key: string; action: string; scope: string },
+  run: () => Promise<Result<T>>,
+): Promise<Result<T>> {
+  const key = `${args.action}:${args.scope}:${args.key}`;
   const [claimed] = await tx
     .insert(idempotencyKeys)
-    .values({ key, action })
+    .values({ key, action: args.action })
     .onConflictDoNothing()
     .returning({ key: idempotencyKeys.key });
   if (!claimed) {

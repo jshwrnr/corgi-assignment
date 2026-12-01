@@ -5,23 +5,34 @@ import { toast } from "sonner";
 import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import { addDays, type CalendarDate, formatDate, parseCalendarDate } from "@/domain/dates";
+import { UNKNOWN_SAVE_ERROR } from "@/lib/dialog-errors";
 import { cn } from "@/lib/utils";
 import { setAsOfDateAction } from "@/server/actions/settings";
 
 /** Moves the demo clock. `compact` is the stacked layout used in the header dropdown. */
 export function DemoClockForm({ asOf, isOverride, compact = false, onSaved }: { asOf: CalendarDate; isOverride: boolean; compact?: boolean; onSaved?: () => void }) {
   const [value, setValue] = useState(asOf);
+  // Follow the clock when it changes elsewhere (Reset to today, the header chip, Reset demo).
+  const [shownAsOf, setShownAsOf] = useState(asOf);
+  if (asOf !== shownAsOf) {
+    setShownAsOf(asOf);
+    setValue(asOf);
+  }
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const save = (asOfOn: CalendarDate | null) => {
     setError(null);
     startTransition(async () => {
-      const res = await setAsOfDateAction({ asOfOn });
-      if (!res.ok) return setError(res.error.message);
-      toast.success(asOfOn ? `The app now behaves as if today were ${formatDate(asOfOn)}.` : "The date has been reset.");
-      if (asOfOn) setValue(asOfOn);
-      onSaved?.();
+      try {
+        const res = await setAsOfDateAction({ asOfOn });
+        if (!res.ok) return setError(res.error.message);
+        toast.success(asOfOn ? `The app now behaves as if today were ${formatDate(asOfOn)}.` : "The date has been reset.");
+        if (asOfOn) setValue(asOfOn);
+        onSaved?.();
+      } catch {
+        setError(UNKNOWN_SAVE_ERROR);
+      }
     });
   };
 

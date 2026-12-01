@@ -55,7 +55,7 @@ export async function issuePolicy(
   if (!term.ok) return term;
 
   return db.transaction((tx) =>
-    withIdempotency<IssuedPolicy>(tx, input.idempotencyKey, "issue_policy", async () => {
+    withIdempotency<IssuedPolicy>(tx, { key: input.idempotencyKey, action: "issue_policy", scope: `${actor.userId}:${input.customerId}` }, async () => {
       const [customer] = await tx
         .select({ id: customers.id })
         .from(customers)

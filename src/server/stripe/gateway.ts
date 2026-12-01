@@ -23,3 +23,11 @@ export interface PaymentsGateway {
     idempotencyKey: string;
   }): Promise<{ id: string; status: "pending" | "succeeded" | "failed" | "canceled" | "requires_action" }>;
 }
+
+/** Stripe definitely refused a refund (nothing was created). Any other error leaves the outcome unknown. */
+export class RefundRejectedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RefundRejectedError";
+  }
+}

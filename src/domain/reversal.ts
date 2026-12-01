@@ -19,7 +19,7 @@ export function reversalOf(
     reversesEntryId: charge.id,
     explanation: {
       label: `${name} — ${type === "void_reversal" ? "removed" : "reversed"}`,
-      text: `Reverses ${name} charge of ${formatUSD(charge.amountCents)} (effective ${formatDate(effectiveOn)})`,
+      text: `Reverses the ${formatUSD(charge.amountCents)} charge (effective ${formatDate(effectiveOn)})`,
       formula: "−(original charge)",
       inputs: { reversedEntryId: charge.id, reversedAmountCents: charge.amountCents, effectiveOn },
     },

@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, inArray, like, max, sql } from "drizzle-orm";
 import {
   coverageLines,
   customerMembers,
@@ -106,7 +106,11 @@ export async function seedDemo(db: AppDb, seedingBroker: SessionUser): Promise<v
   const cancelled = must(await cancelPolicy(db, broker, { policyId: harbor.policyId, cancelOn: "2027-01-01", reason: "Studio moved to a new owner; new policy written", expectedTotalCreditCents: 134630 + 31414, idempotencyKey: key() }, { asOf: "2026-11-15" }), "harbor cancel");
   must(await refundCredit(db, seedGateway, broker, { policyId: harbor.policyId, expectedCreditCents: cancelled.refundDueCents, idempotencyKey: key() }, { asOf: "2026-11-15" }), "harbor refund");
 
-  await db.insert(settings).values({ id: 1, asOfOn: DEMO_AS_OF }).onConflictDoUpdate({ target: settings.id, set: { asOfOn: DEMO_AS_OF, updatedAt: new Date() } });
+  // The demo clock is shared by every organization. It goes back to the debrief date, but never before an entry another
+  // organization already has, or their next entry would be dated before their last one (the settings page guards the same).
+  const [newest] = await db.select({ on: max(ledgerEntries.effectiveOn) }).from(ledgerEntries);
+  const asOfOn = newest?.on && newest.on > DEMO_AS_OF ? newest.on : DEMO_AS_OF;
+  await db.insert(settings).values({ id: 1, asOfOn }).onConflictDoUpdate({ target: settings.id, set: { asOfOn, updatedAt: new Date() } });
 }
 
 /**

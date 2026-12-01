@@ -22,7 +22,7 @@ async function pendingPayment() {
   await startCheckout(db, fakeGateway().gateway, ownerOf(broker, customerId), { policyId: r.value.policyId, idempotencyKey: crypto.randomUUID() }, { origin: "http://x" });
   const [p] = await db.select().from(payments).where(eq(payments.policyId, r.value.policyId));
   const session = (over: Record<string, unknown> = {}) => ({ id: p!.stripeCheckoutSessionId, client_reference_id: p!.id, payment_intent: "pi_123", metadata: { paymentId: p!.id, policyId: r.value.policyId }, ...over });
-  return { db, policyId: r.value.policyId, paymentId: p!.id, session };
+  return { db, policyId: r.value.policyId, paymentId: p!.id, session, owner: ownerOf(broker, customerId) };
 }
 
 const status = async (db: Awaited<ReturnType<typeof pendingPayment>>["db"], id: string) => (await db.select().from(payments).where(eq(payments.id, id)))[0]!;
@@ -126,4 +126,19 @@ test("emails typed into Stripe Checkout are redacted before the event is stored"
   const [row] = await db.select().from(integrationEvents);
   expect(JSON.stringify(row!.payload)).not.toContain("real.person@gmail.com");
   expect(JSON.stringify(row!.payload)).toContain("<redacted email>");
+});
+
+test("a bank payment that fails with payment_intent.payment_failed first is a bank failure, and the customer can pay again", async () => {
+  const { db, policyId, paymentId, session, owner } = await pendingPayment();
+  await handleStripeEvent(db, evt("checkout.session.completed", session({ payment_status: "unpaid" })), ctx);
+  // Stripe doesn't order these two; the payment intent's failure can arrive before the session's.
+  await handleStripeEvent(db, evt("payment_intent.payment_failed", { id: "pi_123", metadata: { paymentId, policyId }, last_payment_error: { message: "Account closed" } }), ctx);
+  await handleStripeEvent(db, evt("checkout.session.async_payment_failed", session()), ctx);
+  expect(await status(db, paymentId)).toMatchObject({ status: "failed", failureKind: "bank_failed" });
+
+  // The finished Checkout page can't be closed (Stripe says it's complete); it mustn't block a new payment.
+  const { gateway, sessionsCreated } = fakeGateway({ expireResult: "already_complete" });
+  const again = await startCheckout(db, gateway, owner, { policyId, idempotencyKey: crypto.randomUUID() }, { origin: "http://x" });
+  expect(again.ok).toBe(true);
+  expect(sessionsCreated).toHaveLength(1);
 });

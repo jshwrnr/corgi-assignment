@@ -37,6 +37,7 @@ import { switchOrganizationAction } from "@/server/actions/organizations";
 import { AsOfChip } from "./as-of-chip";
 import { NAVS, type NavKey } from "./nav";
 import { NewOrganizationDialog } from "./new-organization-dialog";
+import { UNKNOWN_SAVE_ERROR } from "@/lib/dialog-errors";
 
 export interface AppShellProps {
   navKey: NavKey;
@@ -158,7 +159,12 @@ function OrganizationSwitcher({ name, organizations, roleLabel, who }: { name: s
   // (`/portal/billing/<policy>` → `/portal/billing`.)
   const switchTo = (org: { id: string; name: string }) =>
     startSwitch(async () => {
-      const res = await switchOrganizationAction(org.id);
+      let res: Awaited<ReturnType<typeof switchOrganizationAction>>;
+      try {
+        res = await switchOrganizationAction(org.id);
+      } catch {
+        return void toast.error(UNKNOWN_SAVE_ERROR);
+      }
       if (!res.ok) return void toast.error(res.error.message);
       router.push(sectionOf(pathname));
       router.refresh();

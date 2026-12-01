@@ -11,8 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { SentEmail } from "@/server/services/evidence";
 import { PolicyLink } from "./policy-link";
 import { TableCard } from "@/components/table-card";
+import { formatMoment } from "@/lib/date-time";
 
-const when = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const when = (iso: string) => formatMoment(iso);
 
 /** One row per email, under a toolbar to search them, filter them by policy and sort them by date; a row opens the email in full. */
 export function DocumentsTable({ emails, coverageHref, replaceNav }: { emails: SentEmail[]; coverageHref: string; replaceNav?: boolean }) {

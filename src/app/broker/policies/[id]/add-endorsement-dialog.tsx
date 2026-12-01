@@ -29,7 +29,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<CoverageCode | null>(options[0] ?? null);
   const [effectiveOn, setEffectiveOn] = useState(defaultDate);
-  const { pending, error, save } = useSave();
+  const { pending, error, save, reset } = useSave();
 
   const plan = useMemo(() => {
     if (!code || !effectiveOn) return null;
@@ -46,6 +46,7 @@ export function AddEndorsementDialog({ snapshot, asOf }: { snapshot: PolicySnaps
     if (next) {
       setCode(options[0] ?? null);
       setEffectiveOn(defaultDate);
+      reset();
     }
   };
 

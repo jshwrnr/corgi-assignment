@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { getEnv } from "@/env";
-import type { PaymentsGateway } from "./gateway";
+import { type PaymentsGateway, RefundRejectedError } from "./gateway";
 
 let client: Stripe | undefined;
 
@@ -50,10 +50,25 @@ export const stripeGateway: PaymentsGateway = {
   },
 
   async createRefund(a) {
-    const refund = await stripe().refunds.create(
-      { payment_intent: a.paymentIntentId, amount: a.amountCents, metadata: { refundPaymentId: a.refundPaymentId, policyId: a.policyId } },
-      { idempotencyKey: a.idempotencyKey },
-    );
-    return { id: refund.id, status: (refund.status ?? "pending") as Awaited<ReturnType<PaymentsGateway["createRefund"]>>["status"] };
+    let client: Stripe;
+    try {
+      client = stripe();
+    } catch (e) {
+      // Not configured: nothing was sent to Stripe.
+      throw new RefundRejectedError(e instanceof Error ? e.message : "Stripe isn't configured");
+    }
+    try {
+      const refund = await client.refunds.create(
+        { payment_intent: a.paymentIntentId, amount: a.amountCents, metadata: { refundPaymentId: a.refundPaymentId, policyId: a.policyId } },
+        { idempotencyKey: a.idempotencyKey },
+      );
+      return { id: refund.id, status: (refund.status ?? "pending") as Awaited<ReturnType<PaymentsGateway["createRefund"]>>["status"] };
+    } catch (e) {
+      // Stripe answered "no": nothing was created. Network and server errors are left as unknown (rethrown).
+      if (e instanceof Stripe.errors.StripeInvalidRequestError || e instanceof Stripe.errors.StripeCardError || e instanceof Stripe.errors.StripeAuthenticationError || e instanceof Stripe.errors.StripePermissionError) {
+        throw new RefundRejectedError(e.message);
+      }
+      throw e;
+    }
   },
 };

@@ -29,6 +29,7 @@ export function planEndorsement(
     amountCents: c.amountCents,
     coverageLineId: input.coverageLineId,
     reversesEntryId: null,
+    coverageEffectiveOn: input.effectiveOn,
     explanation: { label: `${COVERAGES[input.coverageCode].name} — endorsement`, ...c.explanation },
   };
   return ok({ entries: [entry], amountCents: c.amountCents });

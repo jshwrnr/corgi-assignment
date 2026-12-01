@@ -1,6 +1,7 @@
 import { Ban, CalendarCog, CircleX, CreditCard, FilePlus2, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { COVERAGES } from "@/domain/catalog";
 import { formatDate } from "@/domain/dates";
+import { isSeededId } from "@/lib/seeded-id";
 import { formatUSD } from "@/domain/money";
 import type { CoverageCode } from "@/domain/types";
 import type { PolicyEventView } from "@/server/services/policy-view";
@@ -11,7 +12,7 @@ const name = (code: unknown) => (typeof code === "string" && code in COVERAGES ?
 const date = (v: unknown) => (typeof v === "string" ? formatDate(v) : "—");
 const usd = (v: unknown) => (typeof v === "number" ? formatUSD(v) : "—");
 /** Seeded demo payments never went through Stripe, so don't claim they did — just omit the suffix. */
-const via = (stripeId: unknown) => (typeof stripeId === "string" && stripeId.includes("_seed_") ? "" : " via Stripe");
+const via = (stripeId: unknown) => (isSeededId(stripeId) ? "" : " via Stripe");
 
 export function describeEvent(e: PolicyEventView): { icon: typeof ShieldCheck; title: string; detail?: string } {
   const before = o(e.before);

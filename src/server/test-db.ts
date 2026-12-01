@@ -15,7 +15,6 @@ export async function createTestDb(): Promise<{ db: AppDb; broker: SessionUser }
     .insert(schema.users)
     .values({ email: "broker@test.test", name: "Test Broker", role: "broker", passwordHash: "x" })
     .returning();
-  await db.insert(schema.settings).values({ id: 1, asOfOn: null });
   // Migration 0006 creates the demo organization; the test broker works in it.
   await db.insert(schema.organizationMembers).values({ organizationId: DEMO_ORGANIZATION.id, userId: u!.id });
   return { db, broker: { userId: u!.id, role: "broker", customerId: null, organizationId: DEMO_ORGANIZATION.id, name: u!.name, email: u!.email } };

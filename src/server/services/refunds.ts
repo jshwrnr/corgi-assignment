@@ -4,16 +4,17 @@ import { payments } from "@/db/schema";
 import { computeBalance } from "@/domain/balance";
 import type { CalendarDate } from "@/domain/dates";
 import { type Cents, formatUSD } from "@/domain/money";
-import { allocateRefund } from "@/domain/refunds";
+import { planRefund } from "@/domain/refunds";
 import { err, ok, type Result } from "@/domain/result";
 import type { PolicySnapshot } from "@/domain/types";
+import { isSeededId } from "@/lib/seeded-id";
 import { idempotencyKey } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb, Tx } from "../db-types";
 import { postChange } from "../ledger/post";
 import { loadPolicySnapshot } from "../ledger/snapshot";
 import { RefundRejectedError, type PaymentsGateway } from "../stripe/gateway";
-import { STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
+import { lockPayment, STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
 
 export const refundCreditInput = z.object({ policyId: z.uuid(), expectedCreditCents: z.number().int(), idempotencyKey });
 
@@ -22,44 +23,32 @@ export interface RefundOutcome {
   parts: { refundPaymentId: string; paymentIntentId: string; amountCents: Cents; status: "pending" | "succeeded" | "failed" }[];
 }
 
+/** What the customer (and broker) read on a refund that didn't go through. */
+export const REFUND_FAILED = "The refund didn't go through, so no money has been returned yet. Your broker can send it again.";
+
 type Planned = { refundPaymentId: string; paymentIntentId: string; amountCents: Cents }[];
 
-/**
- * Decides, under the policy lock, which refunds to send and records them (pending). Never calls Stripe.
- * A refund whose Stripe call never got an answer (no `re_` id yet) is sent again rather than replaced: it reuses
- * its Stripe idempotency key, so Stripe returns the refund it may already have made instead of refunding twice.
- */
-async function planRefunds(tx: Tx, snapshot: PolicySnapshot, expectedCreditCents: Cents | null): Promise<Result<Planned>> {
-  const all = await tx.select().from(payments).where(eq(payments.policyId, snapshot.id));
-  const intentOf = (paymentId: string | null) => all.find((p) => p.id === paymentId)?.stripePaymentIntentId ?? null;
-
-  const unanswered = all.filter((p) => p.direction === "out" && p.status === "pending" && !p.stripeRefundId && intentOf(p.refundsPaymentId));
-  if (unanswered.length > 0) return ok(unanswered.map((r) => ({ refundPaymentId: r.id, paymentIntentId: intentOf(r.refundsPaymentId)!, amountCents: r.amountCents })));
-  if (all.some((p) => p.direction === "out" && p.status === "pending")) return err("refund_pending", "A refund is already on its way. Wait for Stripe to confirm it.");
-
+/** Under the policy lock: plans the refund (see `planRefund`) and records new parts as pending refunds. Never calls Stripe. */
+export async function recordRefunds(tx: Tx, snapshot: PolicySnapshot, expectedCreditCents: Cents | null): Promise<Result<Planned>> {
+  const rows = await tx.select().from(payments).where(eq(payments.policyId, snapshot.id));
   const credit = -computeBalance(snapshot.entries).balanceCents;
-  if (credit <= 0) return err("nothing_to_refund", "There's no credit to refund.");
+  const plan = planRefund(
+    credit,
+    rows.map((p) => ({ ...p, succeededAt: p.succeededAt?.toISOString() ?? null, createdAt: p.createdAt.toISOString() })),
+  );
+  if (!plan.ok) return plan;
+  if (plan.value.kind === "retry") return ok(plan.value.parts);
   if (expectedCreditCents !== null && credit !== expectedCreditCents) return err("stale_preview", STALE_PREVIEW_MESSAGE);
 
-  const paid = all.filter((p) => p.direction === "in" && p.status === "succeeded" && p.stripePaymentIntentId);
-  const refundedFrom = (id: string) =>
-    all.filter((r) => r.direction === "out" && r.refundsPaymentId === id && (r.status === "pending" || r.status === "succeeded")).reduce((s, r) => s + r.amountCents, 0);
-  const split = allocateRefund(
-    credit,
-    paid.map((p) => ({ paymentId: p.id, amountCents: p.amountCents, refundedCents: refundedFrom(p.id), succeededAt: (p.succeededAt ?? p.createdAt).toISOString() })),
-  );
-  if (!split.ok) return split;
-
-  const plan: Planned = [];
-  for (const part of split.value) {
-    const source = paid.find((p) => p.id === part.paymentId)!;
+  const planned: Planned = [];
+  for (const part of plan.value.parts) {
     const [row] = await tx
       .insert(payments)
-      .values({ policyId: snapshot.id, direction: "out", amountCents: part.amountCents, status: "pending", refundsPaymentId: source.id })
+      .values({ policyId: snapshot.id, direction: "out", amountCents: part.amountCents, status: "pending", refundsPaymentId: part.sourcePaymentId })
       .returning({ id: payments.id });
-    plan.push({ refundPaymentId: row!.id, paymentIntentId: source.stripePaymentIntentId!, amountCents: part.amountCents });
+    planned.push({ refundPaymentId: row!.id, paymentIntentId: part.paymentIntentId, amountCents: part.amountCents });
   }
-  return ok(plan);
+  return ok(planned);
 }
 
 /** Sends planned refunds to Stripe, outside any lock. A refund whose outcome is unknown (no answer) stays pending. */
@@ -73,14 +62,17 @@ async function sendRefunds(db: AppDb, gateway: PaymentsGateway, policyId: string
         await succeedRefund(db, p.refundPaymentId, asOf, refund.id);
         parts.push({ ...p, status: "succeeded" });
       } else if (refund.status === "failed" || refund.status === "canceled") {
-        await failRefund(db, p.refundPaymentId, `Stripe reported the refund as ${refund.status}.`);
+        console.error(`Stripe reported refund ${p.refundPaymentId} as ${refund.status}`);
+        await failRefund(db, p.refundPaymentId, REFUND_FAILED);
         parts.push({ ...p, status: "failed" });
       } else {
         parts.push({ ...p, status: "pending" });
       }
     } catch (e) {
       if (e instanceof RefundRejectedError) {
-        await failRefund(db, p.refundPaymentId, `Stripe refused the refund: ${e.message}`);
+        // The customer sees the reason, so it's plain; Stripe's own message (which can name configuration) is logged.
+        console.error(`Stripe refused refund ${p.refundPaymentId}:`, e.message);
+        await failRefund(db, p.refundPaymentId, REFUND_FAILED);
         parts.push({ ...p, status: "failed" });
       } else {
         // Stripe may or may not have made it. Its webhook settles the row; "Refund credit" resends it with the same key.
@@ -108,7 +100,7 @@ export async function refundCredit(
   const input = parsed.data;
 
   const planned = await withLockedPolicy<Planned>(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "refund_credit" }, (tx, snapshot) =>
-    planRefunds(tx, snapshot, input.expectedCreditCents),
+    recordRefunds(tx, snapshot, input.expectedCreditCents),
   );
   if (!planned.ok) return planned;
   return ok(await sendRefunds(db, gateway, input.policyId, planned.value, ctx.asOf));
@@ -123,18 +115,20 @@ export async function refundCancelledPolicyCredit(db: AppDb, gateway: PaymentsGa
   const planned = await db.transaction(async (tx) => {
     const snapshot = await loadPolicySnapshot(tx, policyId, { forUpdate: true });
     if (!snapshot || snapshot.status !== "cancelled") return null;
-    const plan = await planRefunds(tx, snapshot, null);
+    const plan = await recordRefunds(tx, snapshot, null);
     return plan.ok ? plan.value : null;
   });
   return planned && planned.length > 0 ? sendRefunds(db, gateway, policyId, planned, asOf) : null;
 }
 
-/** Books a refund into the ledger once Stripe says it succeeded. Safe to call repeatedly. */
-/** Returns the policy id when the refund was newly booked, null when it already was. */
+/**
+ * Books a refund into the ledger once Stripe says it succeeded. Safe to call repeatedly: returns the policy id when
+ * the refund was newly booked, null when it already was.
+ */
 export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: CalendarDate, stripeRefundId?: string | null): Promise<string | null> {
   return db.transaction(async (tx) => {
-    const [r] = await tx.select().from(payments).where(and(eq(payments.id, refundPaymentId), eq(payments.direction, "out"))).limit(1).for("update");
-    if (!r || r.status === "succeeded") return null;
+    const r = await lockPayment(tx, refundPaymentId);
+    if (!r || r.direction !== "out" || r.status === "succeeded") return null;
     const [source] = r.refundsPaymentId ? await tx.select().from(payments).where(eq(payments.id, r.refundsPaymentId)).limit(1) : [];
     const refundId = r.stripeRefundId ?? stripeRefundId ?? null;
     await tx.update(payments).set({ status: "succeeded", succeededAt: new Date(), failureReason: null, stripeRefundId: refundId }).where(eq(payments.id, r.id));
@@ -149,10 +143,11 @@ export async function succeedRefund(db: AppDb, refundPaymentId: string, asOf: Ca
           amountCents: r.amountCents,
           coverageLineId: null,
           reversesEntryId: null,
+          coverageEffectiveOn: null,
           paymentId: r.id,
           explanation: {
             label: "Refund",
-            text: refundId?.includes("_seed_")
+            text: isSeededId(refundId)
               ? `We refunded ${formatUSD(r.amountCents)} to the card or account you paid with.`
               : `We refunded ${formatUSD(r.amountCents)} to the card or account you paid with, through Stripe.`,
             formula: "+(amount refunded)",

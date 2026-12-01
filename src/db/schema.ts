@@ -43,6 +43,8 @@ export const integrationProvider = pgEnum("integration_provider", ["stripe", "re
 export const organizations = pgTable("organizations", {
   id: id(),
   name: text("name").notNull(),
+  /** The organization's demo clock: the as-of date its brokers set, or null for today. */
+  asOfOn: calendarDate("as_of_on"),
   createdAt: createdAt(),
 });
 
@@ -171,14 +173,18 @@ export const ledgerEntries = pgTable(
   "ledger_entries",
   {
     id: id(),
-    policyId: uuid("policy_id").notNull().references(() => policies.id, { onDelete: "cascade" }),
+    /** Restrict: a policy with ledger entries can't be deleted (a trigger also refuses UPDATE and DELETE; see migration 0011). */
+    policyId: uuid("policy_id").notNull().references(() => policies.id, { onDelete: "restrict" }),
     type: ledgerEntryType("type").notNull(),
     amountCents: integer("amount_cents").notNull(),
     coverageLineId: uuid("coverage_line_id").references(() => coverageLines.id),
     reversesEntryId: uuid("reverses_entry_id").references((): AnyPgColumn => ledgerEntries.id),
     policyEventId: uuid("policy_event_id").references(() => policyEvents.id),
     paymentId: uuid("payment_id").references(() => payments.id),
-    effectiveOn: calendarDate("effective_on").notNull(),
+    /** The business date it was posted on (the demo clock's "today" at the time). */
+    postedOn: calendarDate("posted_on").notNull(),
+    /** The coverage start date the amount was computed from (charges and their reversals); null otherwise. */
+    coverageEffectiveOn: calendarDate("coverage_effective_on"),
     // No ON DELETE action: ledger rows are never modified, so users with entries can't be deleted.
     createdBy: uuid("created_by").references(() => users.id),
     explanation: jsonb("explanation").$type<Explanation>().notNull(),
@@ -221,8 +227,14 @@ export const idempotencyKeys = pgTable("idempotency_keys", {
   createdAt: createdAt(),
 });
 
-export const settings = pgTable("settings", {
-  id: integer("id").primaryKey().default(1),
-  asOfOn: calendarDate("as_of_on"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`now()`),
-});
+/** Failed sign-ins, to slow down password guessing (see src/server/auth/login.ts). Rows older than the window are ignored. */
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    ip: text("ip").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_attempts_email_ip_idx").on(t.email, t.ip, t.createdAt), index("login_attempts_ip_idx").on(t.ip, t.createdAt)],
+);

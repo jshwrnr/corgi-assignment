@@ -50,6 +50,7 @@ export function planCancellation(
       amountCents: -creditCents,
       coverageLineId: line.id,
       reversesEntryId: null,
+      coverageEffectiveOn: null,
       explanation: {
         label: `${name} — unearned premium returned`,
         text: `Unearned: ${formatUSD(line.annualPremiumCents, { trimZeroCents: true })}/yr × ${unearnedDays} of ${yearDays} days = ${formatUSD(creditCents)}`,

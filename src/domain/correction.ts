@@ -53,6 +53,7 @@ export function planEffectiveDateCorrection(
     amountCents: c.amountCents,
     coverageLineId: line.id,
     reversesEntryId: null,
+    coverageEffectiveOn: input.newEffectiveOn,
     explanation: { label: `${COVERAGES[line.coverageCode].name} — corrected`, ...c.explanation },
   };
   const before = computeBalance(policy.entries).balanceCents;

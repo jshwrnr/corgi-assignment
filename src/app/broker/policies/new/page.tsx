@@ -3,14 +3,14 @@ import { PageTitle } from "@/components/page-title";
 import { db } from "@/db";
 import { requireUser } from "@/server/auth/current-user";
 import { listCustomers } from "@/server/services/customers";
-import { getAsOfDate } from "@/server/settings";
+import { getAsOfDateFor } from "@/server/settings";
 import { IssueForm } from "./issue-form";
 
 export const metadata: Metadata = { title: "New policy" };
 
 export default async function NewPolicyPage({ searchParams }: PageProps<"/broker/policies/new">) {
   const user = await requireUser("broker");
-  const [customers, asOf, params] = await Promise.all([listCustomers(db, user), getAsOfDate(), searchParams]);
+  const [customers, asOf, params] = await Promise.all([listCustomers(db, user), getAsOfDateFor(user), searchParams]);
   const preselected = typeof params.customerId === "string" ? params.customerId : undefined;
 
   return (

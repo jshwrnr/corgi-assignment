@@ -9,7 +9,7 @@ import { formatDate } from "@/domain/dates";
 import { DEMO_ORGANIZATION } from "@/lib/demo-accounts";
 import { requireUser } from "@/server/auth/current-user";
 import { listOrganizations } from "@/server/services/organizations";
-import { getAsOfDate } from "@/server/settings";
+import { getAsOfDateFor } from "@/server/settings";
 import { DemoClockForm } from "@/components/demo-clock-form";
 import { ResetDemo } from "./reset-demo";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser("broker");
-  const [asOf, organizations] = await Promise.all([getAsOfDate(), listOrganizations(db, user)]);
+  const [asOf, organizations] = await Promise.all([getAsOfDateFor(user), listOrganizations(db, user)]);
   // The demo businesses live in one organization; only its members can rebuild them.
   const demoOrganization = organizations.find((o) => o.id === DEMO_ORGANIZATION.id);
   return (

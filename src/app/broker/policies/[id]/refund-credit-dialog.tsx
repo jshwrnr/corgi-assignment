@@ -8,7 +8,7 @@ import { PreviewLine } from "@/components/policy/preview-line";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatUSD } from "@/domain/money";
-import { allocateRefund } from "@/domain/refunds";
+import { planRefund } from "@/domain/refunds";
 import { useSave } from "@/hooks/use-save";
 import { refundToast } from "@/lib/refund-message";
 import { refundCreditAction } from "@/server/actions/refunds";
@@ -20,18 +20,12 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
   const { pending, error, save, reset } = useSave();
   if (creditCents <= 0) return null;
 
-  const paid = payments.filter((p) => p.direction === "in" && p.status === "succeeded");
-  // A refund Stripe never answered (no re_ id): retrying resends it with the same key, so Stripe can't refund twice.
-  const unanswered = payments.filter((p) => p.direction === "out" && p.status === "pending" && !p.stripeRefundId);
-  const refundPending = unanswered.length === 0 && payments.some((p) => p.direction === "out" && p.status === "pending");
-  const refunded = (id: string) =>
-    payments.filter((r) => r.direction === "out" && r.refundsPaymentId === id && (r.status === "pending" || r.status === "succeeded")).reduce((s, r) => s + r.amountCents, 0);
-  const split =
-    unanswered.length > 0
-      ? { ok: true as const, value: unanswered.map((r) => ({ paymentId: r.refundsPaymentId ?? "", amountCents: r.amountCents })) }
-      : allocateRefund(creditCents, paid.map((p) => ({ paymentId: p.id, amountCents: p.amountCents, refundedCents: refunded(p.id), succeededAt: p.succeededAt ?? p.createdAt })));
-  const totalCents = split.ok ? split.value.reduce((s, p) => s + p.amountCents, 0) : creditCents;
-  const label = unanswered.length > 0 ? `Retry ${formatUSD(totalCents)} refund` : `Refund ${formatUSD(creditCents)}`;
+  // The same plan the server makes (and checks again under the policy lock) when the broker confirms.
+  const plan = planRefund(creditCents, payments);
+  const refundPending = !plan.ok && plan.error.code === "refund_pending";
+  const retrying = plan.ok && plan.value.kind === "retry";
+  const totalCents = plan.ok ? plan.value.parts.reduce((s, p) => s + p.amountCents, 0) : creditCents;
+  const label = retrying ? `Retry ${formatUSD(totalCents)} refund` : `Refund ${formatUSD(creditCents)}`;
 
   const confirm = () =>
     save(
@@ -53,26 +47,25 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
         }}
         disabled={refundPending}
       >
-        <RotateCcw /> {refundPending ? "Refund on its way" : unanswered.length > 0 ? label : `Refund ${formatUSD(creditCents)} credit`}
+        <RotateCcw /> {refundPending ? "Refund on its way" : retrying ? label : `Refund ${formatUSD(creditCents)} credit`}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Refund the customer's credit</DialogTitle>
             <DialogDescription>
-              {unanswered.length > 0
+              {retrying
                 ? "Stripe didn't confirm the last refund request. Sending it again is safe: Stripe recognises it and never refunds twice."
                 : "The customer paid more than they owe. This sends the credit back to how they paid, through Stripe (test mode)."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 rounded-xl bg-muted p-4 text-sm">
-            {split.ok ? (
-              split.value.map((part) => {
-                const source = paid.find((p) => p.id === part.paymentId);
-                return <PreviewLine key={part.paymentId} label={`Back to payment ${source?.stripePaymentIntentId ?? ""}`} value={<Money cents={part.amountCents} />} />;
-              })
+            {plan.ok ? (
+              plan.value.parts.map((part) => (
+                <PreviewLine key={part.sourcePaymentId} label={`Back to payment ${part.paymentIntentId}`} value={<Money cents={part.amountCents} />} />
+              ))
             ) : (
-              <p className="text-destructive">{split.error.message}</p>
+              <p className="text-destructive">{plan.error.message}</p>
             )}
             <PreviewLine label="Total refund" value={<Money cents={totalCents} />} strong />
           </div>
@@ -85,7 +78,7 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Not now
             </Button>
-            <Button disabled={pending || !split.ok} onClick={confirm}>
+            <Button disabled={pending || !plan.ok} onClick={confirm}>
               {pending ? "Refunding…" : label}
             </Button>
           </DialogFooter>

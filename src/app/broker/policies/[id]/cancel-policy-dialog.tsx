@@ -79,7 +79,7 @@ function CancelPolicyDialogBody({ snapshot, asOf, onClose }: { snapshot: PolicyS
           </Field>
           <Field data-invalid={reason.length > 0 && !reasonOk}>
             <FieldLabel htmlFor="cancelReason">Reason (required)</FieldLabel>
-            <Textarea id="cancelReason" rows={2} placeholder="e.g. Business sold" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Textarea id="cancelReason" rows={2} maxLength={500} placeholder="e.g. Business sold" value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
         </div>
 

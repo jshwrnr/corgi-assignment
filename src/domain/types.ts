@@ -44,14 +44,20 @@ export interface LedgerEntry {
   reversesEntryId: string | null;
   paymentId: string | null;
   policyEventId: string | null;
-  effectiveOn: CalendarDate;
+  /** The business date it was posted on: the (demo) clock's "today" when the change was made. */
+  postedOn: CalendarDate;
+  /**
+   * The coverage start date the amount was computed from: for a charge, the date it's charged from; for a reversal,
+   * the reversed charge's. Null for entries that don't price a coverage (payments, refunds, cancellation credits).
+   */
+  coverageEffectiveOn: CalendarDate | null;
   createdAt: string;
   /** Strictly increasing insertion order (DB identity). Breaks ties between rows written in one transaction. */
   seq: number;
   explanation: Explanation;
 }
 
-export type LedgerEntryDraft = Omit<LedgerEntry, "id" | "paymentId" | "policyEventId" | "effectiveOn" | "createdAt" | "seq">;
+export type LedgerEntryDraft = Omit<LedgerEntry, "id" | "paymentId" | "policyEventId" | "postedOn" | "createdAt" | "seq">;
 
 export interface PolicySnapshot {
   id: string;

@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 const DEMO_AS_OF_TEST = "2026-11-22";
 import { expect, test } from "vitest";
-import { customers, integrationEvents, settings, users } from "@/db/schema";
+import { customers, integrationEvents, organizations, users } from "@/db/schema";
 import { computeBalance } from "@/domain/balance";
+import { DEMO_ORGANIZATION } from "@/lib/demo-accounts";
 import { verifyPassword } from "../auth/password";
 import { createTestDb } from "../test-db";
 import { getPortalByEmail } from "./test-lookup";
@@ -28,7 +29,7 @@ test("seeds the three demo cases through the real services", async () => {
   expect(computeBalance(harbor.policies[0]!.snapshot.entries).balanceCents).toBe(0);
   expect(harbor.policies[0]!.payments.some((p) => p.direction === "out" && p.status === "succeeded")).toBe(true);
 
-  const [clock] = await db.select().from(settings).where(eq(settings.id, 1));
+  const [clock] = await db.select().from(organizations).where(eq(organizations.id, DEMO_ORGANIZATION.id));
   expect(clock!.asOfOn).toBe("2026-11-22");
   const [owner] = await db.select().from(users).where(eq(users.email, "owner@mapleandrye.test"));
   expect(await verifyPassword("demo-owner-2026", owner!.passwordHash)).toBe(true);
@@ -86,7 +87,7 @@ function strictStripe(): PaymentsGateway {
   };
 }
 
-test("C1: refunding a seeded payment is simulated instead of calling Stripe with a fake id", async () => {
+test("refunding a seeded payment is simulated instead of calling Stripe with a fake id", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const maple = await getPortalByEmail(db, "owner@mapleandrye.test");
@@ -100,7 +101,7 @@ test("C1: refunding a seeded payment is simulated instead of calling Stripe with
   expect(computeBalance((await loadPolicySnapshot(db, v.snapshot.id))!.entries).balanceCents).toBe(0);
 });
 
-test("C1: Brightside (seeded declined card) can pay — the seeded checkout page is closed locally", async () => {
+test("Brightside (seeded declined card) can pay — the seeded checkout page is closed locally", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const bright = await getPortalByEmail(db, "owner@brightside.test");
@@ -110,7 +111,7 @@ test("C1: Brightside (seeded declined card) can pay — the seeded checkout page
   expect(r.ok).toBe(true);
 });
 
-test("I3/M1: seeded payments carry their seeded dates and don't claim to have gone through Stripe", async () => {
+test("seeded payments carry their seeded dates and don't claim to have gone through Stripe", async () => {
   const { db, broker } = await createTestDb();
   await seedDemo(db, broker);
   const maple = await getPortalByEmail(db, "owner@mapleandrye.test");
@@ -122,20 +123,36 @@ test("I3/M1: seeded payments carry their seeded dates and don't claim to have go
   expect((await db.select().from(payments).where(and(eq(payments.direction, "in")))).length).toBeGreaterThan(0);
 });
 
-test("Reset demo never moves the clock back before another organization's newest entry", async () => {
+test("Reset demo puts the demo clock back to the debrief date, whatever another organization did with theirs", async () => {
   const { db, broker } = await createTestDb();
   const { createOrganization } = await import("../services/organizations");
   const { addCustomer } = await import("../services/fixtures");
   const { issuePolicy } = await import("../services/policies");
+  const { setAsOfDate } = await import("../services/settings");
   const org = await createOrganization(db, broker, { name: "Other Brokerage", idempotencyKey: crypto.randomUUID() });
   if (!org.ok) throw new Error(org.error.code);
   const other = { ...broker, organizationId: org.value.id };
+  expect((await setAsOfDate(db, other, { asOfOn: "2027-06-01" }, { today: "2026-11-30" })).ok).toBe(true);
   const customerId = await addCustomer(db, other, "Elsewhere LLC");
-  const issued = await issuePolicy(db, other, { customerId, startOn: "2026-12-10", endOn: "2027-12-10", addOns: [], idempotencyKey: crypto.randomUUID() }, { asOf: "2026-12-10" });
+  const issued = await issuePolicy(db, other, { customerId, startOn: "2027-06-01", endOn: "2028-06-01", addOns: [], idempotencyKey: crypto.randomUUID() }, { asOf: "2027-06-01" });
   expect(issued.ok).toBe(true);
 
   expect(await resetDemo(db, broker)).toMatchObject({ ok: true });
-  const [clock] = await db.select().from(settings).where(eq(settings.id, 1));
-  expect(clock!.asOfOn).toBe("2026-12-10");
-  expect(DEMO_AS_OF_TEST < "2026-12-10").toBe(true);
+  const clocks = await db.select({ id: organizations.id, asOfOn: organizations.asOfOn }).from(organizations);
+  expect(clocks.find((c) => c.id === DEMO_ORGANIZATION.id)!.asOfOn).toBe(DEMO_AS_OF_TEST);
+  expect(clocks.find((c) => c.id === org.value.id)!.asOfOn).toBe("2027-06-01");
+});
+
+test("Reset demo waits while real money is still moving, so a late Stripe webhook always finds its payment", async () => {
+  const { db, broker } = await createTestDb();
+  await seedDemo(db, broker);
+  const brightside = await getPortalByEmail(db, "owner@brightside.test");
+  const policyId = brightside.policies[0]!.snapshot.id;
+  // A reviewer paid by bank debit: Stripe has it, but it takes days to clear.
+  const [debit] = await db.insert(payments).values({ policyId, direction: "in", amountCents: 180000, status: "processing", stripePaymentIntentId: "pi_real_ach" }).returning();
+  expect(await resetDemo(db, broker)).toMatchObject({ ok: false, error: { code: "payment_in_flight" } });
+  expect((await db.select().from(payments).where(eq(payments.id, debit!.id))).length).toBe(1);
+
+  await db.update(payments).set({ status: "failed" }).where(eq(payments.id, debit!.id));
+  expect(await resetDemo(db, broker)).toMatchObject({ ok: true });
 });

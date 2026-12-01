@@ -8,19 +8,14 @@ import type { CalendarDate } from "@/domain/dates";
 import { planEndorsement } from "@/domain/endorsement";
 import type { Cents } from "@/domain/money";
 import { err, ok, type Result } from "@/domain/result";
-import type { CoverageCode } from "@/domain/types";
 import { planVoid } from "@/domain/void";
-import { calendarDate, idempotencyKey, reason } from "@/lib/validation";
+import { addOnCode, calendarDate, idempotencyKey, invalidInput, reason } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
 import { postChange } from "../ledger/post";
 import { STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
 
 type Ctx = { asOf: CalendarDate };
-const brokerOnly = (actor: SessionUser) => (actor.role === "broker" ? null : err<never>("forbidden", "Only brokers can change policies."));
-const invalid = (e: z.ZodError) => err<never>("invalid_input", e.issues[0]?.message ?? "Check the form.");
-
-const addOnCode = z.enum(["hnoa", "cyber", "increased_limits"] satisfies CoverageCode[]);
 
 export const addEndorsementInput = z.object({
   policyId: z.uuid(),
@@ -36,10 +31,9 @@ export async function addEndorsement(
   raw: z.input<typeof addEndorsementInput>,
   ctx: Ctx,
 ): Promise<Result<{ lineId: string; chargeCents: Cents }>> {
-  const denied = brokerOnly(actor);
-  if (denied) return denied;
+  if (actor.role !== "broker") return err("forbidden", "Only brokers can change policies.");
   const parsed = addEndorsementInput.safeParse(raw);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "add_endorsement" }, async (tx, snapshot) => {
@@ -85,10 +79,9 @@ export async function correctEffectiveDate(
   raw: z.input<typeof correctEffectiveDateInput>,
   ctx: Ctx,
 ): Promise<Result<CorrectionPreview>> {
-  const denied = brokerOnly(actor);
-  if (denied) return denied;
+  if (actor.role !== "broker") return err("forbidden", "Only brokers can change policies.");
   const parsed = correctEffectiveDateInput.safeParse(raw);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "correct_effective_date" }, async (tx, snapshot) => {
@@ -132,10 +125,9 @@ export async function voidEndorsement(
   raw: z.input<typeof voidEndorsementInput>,
   ctx: Ctx,
 ): Promise<Result<{ reversedChargeCents: Cents }>> {
-  const denied = brokerOnly(actor);
-  if (denied) return denied;
+  if (actor.role !== "broker") return err("forbidden", "Only brokers can change policies.");
   const parsed = voidEndorsementInput.safeParse(raw);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "void_endorsement" }, async (tx, snapshot) => {

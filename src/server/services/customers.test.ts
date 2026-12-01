@@ -18,7 +18,8 @@ test("creates the customer and an owner login whose password works", async () =>
   const r = await createCustomer(db, broker, input());
   if (!r.ok || !r.value.login.password) throw new Error("expected a fresh login");
   expect(r.value.login.email).toBe("ava@brightside.test");
-  expect(r.value.login.password).toMatch(/^[a-z]+-[a-z]+-[a-z]+-\d{2}$/);
+  // Three groups of four from 31 unambiguous characters: about 59 bits, readable over the phone.
+  expect(r.value.login.password).toMatch(/^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/);
   const [owner] = await db.select().from(users).where(eq(users.email, "ava@brightside.test"));
   expect(owner).toMatchObject({ role: "owner", customerId: r.value.customerId, name: "Ava Chen" });
   expect(await verifyPassword(r.value.login.password, owner!.passwordHash)).toBe(true);

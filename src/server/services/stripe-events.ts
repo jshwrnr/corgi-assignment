@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { integrationEvents, payments, policies } from "@/db/schema";
+import { integrationEvents, payments } from "@/db/schema";
 import type { CalendarDate } from "@/domain/dates";
 import { redactEmailsDeep } from "@/lib/redact";
+import { isSeededId } from "@/lib/seeded-id";
 import { formatUSD } from "@/domain/money";
-import type { AppDb, Tx } from "../db-types";
+import type { AppDb } from "../db-types";
 import { postChange } from "../ledger/post";
+import { lockPayment } from "./locked";
 import { organizationOfPolicy } from "./organization-of-policy";
 import type { PaymentsGateway } from "../stripe/gateway";
 import { failRefund, refundCancelledPolicyCredit, succeedRefund } from "./refunds";
@@ -24,14 +26,6 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 
 function paymentIdOf(o: Obj): string | null {
   return uuid(meta(o).paymentId) ?? uuid(meta(o).refundPaymentId) ?? uuid(o.client_reference_id);
-}
-
-async function lockPayment(tx: Tx, paymentId: string) {
-  const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).limit(1).for("update");
-  if (!payment) return null;
-  // Lock the policy too, so a payment can't interleave with a broker's change.
-  await tx.select({ id: policies.id }).from(policies).where(eq(policies.id, payment.policyId)).for("update");
-  return payment;
 }
 
 async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId: string | null; method: "card" | "bank" }, asOf: CalendarDate): Promise<string | null> {
@@ -54,10 +48,11 @@ async function succeed(db: AppDb, paymentId: string, details: { paymentIntentId:
           amountCents: -p.amountCents,
           coverageLineId: null,
           reversesEntryId: null,
+          coverageEffectiveOn: null,
           paymentId: p.id,
           explanation: {
             label: details.method === "card" ? "Payment — card" : "Payment — bank transfer",
-            text: details.paymentIntentId?.includes("_seed_")
+            text: isSeededId(details.paymentIntentId)
               ? `You paid ${formatUSD(p.amountCents)} ${how}.`
               : `You paid ${formatUSD(p.amountCents)} ${how} through Stripe.`,
             formula: "−(amount paid)",
@@ -102,16 +97,16 @@ async function fail(db: AppDb, paymentId: string, kind: FailureKind, reason: str
   });
 }
 
-/**
- * Applies one Stripe webhook event. Every event is stored first (`integration_events`, unique by event id),
- * so a repeated delivery is recognised and skipped. Payment rows only move forward: succeeded is final.
- */
 /** Called after a payment or refund really changed state (never for duplicates). */
 export interface PaymentNotifications {
   paymentReceived(policyId: string, paymentId: string): Promise<void>;
   refundSent(policyId: string, refundPaymentId: string): Promise<void>;
 }
 
+/**
+ * Applies one Stripe webhook event. Every event is stored first (`integration_events`, unique by event id),
+ * so a repeated delivery is recognised and skipped. Payment rows only move forward: succeeded is final.
+ */
 export async function handleStripeEvent(
   db: AppDb,
   event: StripeEventLike,
@@ -136,7 +131,6 @@ export async function handleStripeEvent(
     eventRowId = existing.id;
   }
 
-  /** A payment was booked. If the policy was cancelled meanwhile, the money it leaves over goes straight back. */
   /**
    * After a success event: tell the customer if the payment was newly booked, then, on every delivery (so a retried
    * webhook finishes the job), refund what a cancelled policy no longer needs. The refund check is safe to repeat.

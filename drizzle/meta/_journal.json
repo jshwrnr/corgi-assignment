@@ -64,6 +64,41 @@
       "when": 1796083037534,
       "tag": "0008_policy_event_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796132032736,
+      "tag": "0009_organization_clock",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796132268019,
+      "tag": "0010_ledger_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796132479506,
+      "tag": "0011_ledger_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796132696391,
+      "tag": "0012_login_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796132944210,
+      "tag": "0013_demo_broker_email",
+      "breakpoints": true
     }
   ]
 }

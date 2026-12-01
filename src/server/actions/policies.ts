@@ -6,11 +6,11 @@ import { notifier } from "../email";
 import { db } from "@/db";
 import { requireUser } from "../auth/current-user";
 import { issuePolicy } from "../services/policies";
-import { getAsOfDate } from "../settings";
+import { getAsOfDateFor } from "../settings";
 
 export async function issuePolicyAction(input: Parameters<typeof issuePolicy>[2]) {
   const user = await requireUser("broker");
-  const { date } = await getAsOfDate();
+  const { date } = await getAsOfDateFor(user);
   const result = await issuePolicy(db, user, input, { asOf: date });
   if (result.ok) {
     const policyId = result.value.policyId;

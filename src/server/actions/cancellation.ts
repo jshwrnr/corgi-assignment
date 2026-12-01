@@ -10,17 +10,17 @@ import { closeOpenCheckouts } from "../services/checkout";
 import { refundCredit } from "../services/refunds";
 import { withSeedSupport } from "../stripe/seed-gateway";
 import { stripeGateway } from "../stripe/stripe-gateway";
-import { getAsOfDate } from "../settings";
+import { getAsOfDateFor } from "../settings";
 
 export async function cancelPolicyAction(input: Parameters<typeof cancelPolicy>[2]) {
   const user = await requireUser("broker");
-  const { date } = await getAsOfDate();
+  const { date } = await getAsOfDateFor(user);
   const result = await cancelPolicy(db, user, input, { asOf: date });
   const gateway = withSeedSupport(stripeGateway);
   // A payment page opened before the cancellation would charge the old amount: close it. (If it was paid anyway,
   // the webhook books the payment and refunds what the cancelled policy no longer needs.)
-  if (result.ok) await closeOpenCheckouts(db, gateway, input.policyId).catch((e) => console.error("Couldn't close checkout pages after cancelling", e));
-  // Spec §5.8: whatever was paid beyond the earned premium goes back through Stripe straight away.
+  if (result.ok) await closeOpenCheckouts(db, gateway, input.policyId, "the policy was cancelled").catch((e) => console.error("Couldn't close checkout pages after cancelling", e));
+  // Send the refund the cancellation recorded (spec §5.8). If this never runs, the broker sees "Retry refund".
   let refund: Awaited<ReturnType<typeof refundCredit>> | null = null;
   if (result.ok && result.value.refundDueCents > 0) {
     refund = await refundCredit(db, gateway, user, { policyId: input.policyId, expectedCreditCents: result.value.refundDueCents, idempotencyKey: crypto.randomUUID() }, { asOf: date });

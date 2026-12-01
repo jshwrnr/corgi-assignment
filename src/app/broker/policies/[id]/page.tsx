@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { PaymentsList } from "@/components/payments/payments-list";
 import { Timeline } from "@/components/policy/timeline";
 import { db } from "@/db";
+import { summarizeLedger } from "@/domain/balance";
 import { daysBetween, formatDate } from "@/domain/dates";
 import { requireUser } from "@/server/auth/current-user";
 import { getPolicyView } from "@/server/services/policy-view";
-import { getAsOfDate } from "@/server/settings";
+import { getAsOfDateFor } from "@/server/settings";
 import { AddEndorsementDialog } from "./add-endorsement-dialog";
 import { CancelPolicyDialog } from "./cancel-policy-dialog";
 import { RefundCreditDialog } from "./refund-credit-dialog";
@@ -36,12 +37,11 @@ function Tile({ label, children, hint }: { label: string; children: React.ReactN
 export default async function PolicyPage({ params }: PageProps<"/broker/policies/[id]">) {
   const user = await requireUser("broker");
   const { id } = await params;
-  const [view, asOf] = await Promise.all([getPolicyView(db, user, id), getAsOfDate()]);
+  const [view, asOf] = await Promise.all([getPolicyView(db, user, id), getAsOfDateFor(user)]);
   if (!view) notFound();
   const { snapshot, balance } = view;
 
-  const charged = snapshot.entries.filter((e) => e.type !== "payment" && e.type !== "refund").reduce((s, e) => s + e.amountCents, 0);
-  const paid = -snapshot.entries.filter((e) => e.type === "payment" || e.type === "refund").reduce((s, e) => s + e.amountCents, 0);
+  const { chargedCents: charged, paidCents: paid } = summarizeLedger(snapshot.entries);
 
   return (
     <>

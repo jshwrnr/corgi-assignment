@@ -3,7 +3,7 @@ import { count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { customerMembers, customers, policies, users } from "@/db/schema";
 import { err, ok, type Result } from "@/domain/result";
-import { idempotencyKey } from "@/lib/validation";
+import { idempotencyKey, invalidInput } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import { hashPassword } from "../auth/password";
 import type { AppDb } from "../db-types";
@@ -22,18 +22,20 @@ export interface CreatedCustomer {
   login: { email: string; password: string | null };
 }
 
-const WORDS = ["maple", "river", "stone", "cedar", "harbor", "meadow", "copper", "lantern", "willow", "summit", "orchard", "falcon", "pebble", "amber", "juniper", "canyon"];
+/** No i, l, o, 0 or 1: nothing to confuse when the broker reads it out. */
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
+/** A first password the broker passes on, e.g. "k7mq-x3pa-9fhw": 12 random characters, about 59 bits. */
 export function generatePassword(): string {
-  const pick = () => WORDS[randomInt(WORDS.length)]!;
-  return `${pick()}-${pick()}-${pick()}-${String(randomInt(100)).padStart(2, "0")}`;
+  const group = () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+  return `${group()}-${group()}-${group()}`;
 }
 
 export async function createCustomer(db: AppDb, actor: SessionUser, raw: z.input<typeof createCustomerInput>): Promise<Result<CreatedCustomer>> {
   if (actor.role !== "broker" || !actor.organizationId) return err("forbidden", "Only brokers can add customers.");
   const organizationId = actor.organizationId;
   const parsed = createCustomerInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   let password: string | null = null;

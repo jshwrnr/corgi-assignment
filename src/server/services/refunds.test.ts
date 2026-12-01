@@ -10,7 +10,7 @@ import { startCheckout } from "./checkout";
 import { addEndorsement, correctEffectiveDate } from "./endorsements";
 import { addCustomer, ownerOf } from "./fixtures";
 import { issuePolicy } from "./policies";
-import { refundCredit } from "./refunds";
+import { REFUND_FAILED, refundCredit } from "./refunds";
 import { handleStripeEvent } from "./stripe-events";
 
 let n = 0;
@@ -67,12 +67,29 @@ test("cancellation refund splits across payments, newest first", async () => {
   expect(await balanceOf(db, policyId)).toBe(0);
 });
 
+test("cancelling a paid policy records its refund in the same transaction, so a crash before Stripe is called can't lose it", async () => {
+  const { db, broker, policyId } = await paidDebrief();
+  const c = await cancelPolicy(db, broker, { policyId, cancelOn: "2026-10-15", reason: "Business closed", expectedTotalCreditCents: 282904, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  expect(c).toMatchObject({ ok: true, value: { refundDueCents: 282904 } });
+  // Nothing has been sent to Stripe yet: the refund waits as pending rows, and the credit is still on the ledger.
+  const recorded = await db.select().from(payments).where(eq(payments.direction, "out"));
+  expect(recorded.map((r) => [r.status, r.stripeRefundId, r.amountCents]).sort()).toEqual([["pending", null, 109808], ["pending", null, 173096]]);
+  expect(await balanceOf(db, policyId)).toBe(-282904);
+  // Sending them (the cancel action does this straight away; the broker's "Retry refund" does it after a crash).
+  const fake = fakeGateway();
+  expect(await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 282904, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" })).toMatchObject({ ok: true, value: { refundedCents: 282904 } });
+  expect(fake.refunds).toHaveLength(2);
+  expect(await balanceOf(db, policyId)).toBe(0);
+});
+
 test("guards: no credit, stale amount, owners can't refund", async () => {
-  const { db, broker, owner, policyId } = await paidDebrief();
+  const { db, broker, owner, policyId, lineId } = await paidDebrief();
   const fake = fakeGateway();
   expect(await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 0, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" })).toMatchObject({ ok: false, error: { code: "nothing_to_refund" } });
   expect(await refundCredit(db, fake.gateway, owner, { policyId, expectedCreditCents: 0, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
-  await cancelPolicy(db, broker, { policyId, cancelOn: "2026-10-15", reason: "Business closed", expectedTotalCreditCents: 282904, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
+  // Moving the Cyber date a week later leaves a $23.01 credit; a preview showing another amount is stale.
+  const chargeId = (await loadPolicySnapshot(db, policyId))!.entries.find((e) => e.type === "endorsement_charge")!.id;
+  await correctEffectiveDate(db, broker, { policyId, coverageLineId: lineId, newEffectiveOn: "2026-11-08", reason: "Started a week later", expectedChargeEntryId: chargeId, expectedNewChargeCents: 107507, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-22" });
   expect(await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 1, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" })).toMatchObject({ ok: false, error: { code: "stale_preview" } });
   expect(fake.refunds).toHaveLength(0);
 });
@@ -129,6 +146,9 @@ test("a refund Stripe rejects is marked failed and can be tried again", async ()
   const fake = fakeGateway({ refundFailsOnce: "rejected" });
   const first = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 150411, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
   expect(first).toMatchObject({ ok: true, value: { refundedCents: 40603, parts: [{ amountCents: 109808, status: "failed" }, { status: "succeeded" }] } });
+  // The customer sees plain words, not Stripe's error text.
+  const [failed] = await db.select().from(payments).where(and(eq(payments.direction, "out"), eq(payments.status, "failed")));
+  expect(failed!.failureReason).toBe(REFUND_FAILED);
   const retry = await refundCredit(db, fake.gateway, broker, { policyId, expectedCreditCents: 109808, idempotencyKey: crypto.randomUUID() }, { asOf: "2026-11-23" });
   expect(retry).toMatchObject({ ok: true, value: { refundedCents: 109808 } });
   expect(await balanceOf(db, policyId)).toBe(0);

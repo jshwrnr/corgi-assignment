@@ -31,7 +31,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { CalendarDate } from "@/domain/dates";
-import { cn } from "@/lib/utils";
 import { initials, OrganizationLogo } from "@/components/organization-logo";
 import { logoutAction } from "@/server/auth/actions";
 import { switchOrganizationAction } from "@/server/actions/organizations";

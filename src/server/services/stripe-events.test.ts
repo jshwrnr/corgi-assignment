@@ -32,7 +32,7 @@ test("card payment completes → payment succeeded and one ledger entry", async 
   await handleStripeEvent(db, evt("checkout.session.completed", session({ payment_status: "paid" })), ctx);
   expect(await status(db, paymentId)).toMatchObject({ status: "succeeded", stripePaymentIntentId: "pi_123" });
   const snap = await loadPolicySnapshot(db, policyId);
-  expect(snap!.entries.at(-1)).toMatchObject({ type: "payment", amountCents: -180000, paymentId, effectiveOn: "2026-10-05" });
+  expect(snap!.entries.at(-1)).toMatchObject({ type: "payment", amountCents: -180000, paymentId, postedOn: "2026-10-05", coverageEffectiveOn: null });
   expect(computeBalance(snap!.entries).balanceCents).toBe(0);
   expect((await db.select().from(policyEvents).where(eq(policyEvents.type, "payment_succeeded"))).length).toBe(1);
 });
@@ -98,7 +98,7 @@ test("events for unknown payments are logged but change nothing", async () => {
   expect(await db.select().from(integrationEvents)).toHaveLength(1);
 });
 
-test("C1: an event stored but never processed (crash mid-way) is processed when Stripe retries", async () => {
+test("an event stored but never processed (crash mid-way) is processed when Stripe retries", async () => {
   const { db, paymentId, session } = await pendingPayment();
   const e = evt("checkout.session.completed", session({ payment_status: "paid" }));
   // Simulate the first delivery crashing after the event row was saved.
@@ -109,7 +109,7 @@ test("C1: an event stored but never processed (crash mid-way) is processed when 
   expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.type, "payment"))).toHaveLength(1);
 });
 
-test("I4: a late 'processing' can't revive a bank payment that failed or an expired checkout", async () => {
+test("a late 'processing' can't revive a bank payment that failed or an expired checkout", async () => {
   const a = await pendingPayment();
   await handleStripeEvent(a.db, evt("checkout.session.async_payment_failed", a.session({ payment_status: "unpaid" })), ctx);
   await handleStripeEvent(a.db, evt("checkout.session.completed", a.session({ payment_status: "unpaid" })), ctx);

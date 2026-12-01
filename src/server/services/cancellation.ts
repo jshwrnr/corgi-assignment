@@ -4,11 +4,13 @@ import { policies } from "@/db/schema";
 import { type CancellationPreview, planCancellation } from "@/domain/cancellation";
 import type { CalendarDate } from "@/domain/dates";
 import { err, ok, type Result } from "@/domain/result";
-import { calendarDate, idempotencyKey, reason } from "@/lib/validation";
+import { calendarDate, idempotencyKey, invalidInput, reason } from "@/lib/validation";
 import type { SessionUser } from "../auth/session";
 import type { AppDb } from "../db-types";
 import { postChange } from "../ledger/post";
+import { loadPolicySnapshot } from "../ledger/snapshot";
 import { STALE_PREVIEW_MESSAGE, withLockedPolicy } from "./locked";
+import { recordRefunds } from "./refunds";
 
 export const cancelPolicyInput = z.object({
   policyId: z.uuid(),
@@ -18,7 +20,7 @@ export const cancelPolicyInput = z.object({
   idempotencyKey,
 });
 
-/** Spec §5.8: pro-rata credit of unearned premium. The Stripe refund of any credit is added in Milestone 4. */
+/** Pro-rata credit of unearned premium (spec §5.8), and the refund of any credit left, recorded for the cancel action to send. */
 export async function cancelPolicy(
   db: AppDb,
   actor: SessionUser,
@@ -27,7 +29,7 @@ export async function cancelPolicy(
 ): Promise<Result<CancellationPreview>> {
   if (actor.role !== "broker") return err("forbidden", "Only brokers can cancel policies.");
   const parsed = cancelPolicyInput.safeParse(raw);
-  if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Check the form.");
+  if (!parsed.success) return invalidInput(parsed.error);
   const input = parsed.data;
 
   return withLockedPolicy(db, actor, { policyId: input.policyId, idempotencyKey: input.idempotencyKey, action: "cancel_policy" }, async (tx, snapshot) => {
@@ -48,6 +50,13 @@ export async function cancelPolicy(
       drafts: plan.value.entries,
     });
     await tx.update(policies).set({ status: "cancelled", cancelledOn: input.cancelOn }).where(eq(policies.id, snapshot.id));
+    // Whatever was paid beyond the earned premium goes back. The refund is recorded (pending) in this transaction, so
+    // it can't be lost if the process dies before Stripe is called; the cancel action sends it straight after, and
+    // the broker's "Retry refund" resends it otherwise. If it can't be planned, the credit stays visible to refund by hand.
+    if (p.refundDueCents > 0) {
+      const cancelled = await loadPolicySnapshot(tx, snapshot.id);
+      if (cancelled) await recordRefunds(tx, cancelled, p.refundDueCents);
+    }
     return ok(p);
   });
 }

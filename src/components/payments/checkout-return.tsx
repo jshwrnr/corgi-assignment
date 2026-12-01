@@ -1,14 +1,16 @@
 "use client";
 
-import { CheckCircle2, Info } from "lucide-react";
+import { CheckCircle2, CircleAlert, Info } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import type { LatestPayment } from "@/lib/latest-payment";
 
 /**
- * After Stripe sends the customer back: a short message, and a quiet refresh every few seconds
- * while a payment is still being confirmed (the webhook usually lands within seconds).
+ * After Stripe sends the customer back: a short message that matches what happened to their payment, and a quiet
+ * refresh every few seconds while it's still being confirmed (the webhook usually lands within seconds).
  */
-export function CheckoutReturn({ waiting }: { waiting: boolean }) {
+export function CheckoutReturn({ latest }: { latest: LatestPayment }) {
+  const waiting = latest === "waiting";
   const router = useRouter();
   const checkout = useSearchParams().get("checkout");
 
@@ -24,6 +26,14 @@ export function CheckoutReturn({ waiting }: { waiting: boolean }) {
     return () => clearInterval(id);
   }, [waiting, checkout, router]);
 
+  if (checkout === "success" && latest === "failed") {
+    return (
+      <div className="flex items-start gap-3 rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
+        <CircleAlert className="mt-0.5 size-4 shrink-0" />
+        <p>Your payment didn't go through, so nothing was taken. You can try again below.</p>
+      </div>
+    );
+  }
   if (checkout === "success") {
     return (
       <div className="flex items-start gap-3 rounded-xl bg-success/10 p-4 text-sm text-success">

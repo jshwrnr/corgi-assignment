@@ -17,7 +17,7 @@ import type { PaymentView } from "@/server/services/policy-view";
 /** Broker sends the customer's credit back through Stripe, split across their payments newest-first. */
 export function RefundCreditDialog({ policyId, creditCents, payments }: { policyId: string; creditCents: number; payments: PaymentView[] }) {
   const [open, setOpen] = useState(false);
-  const { pending, error, save } = useSave();
+  const { pending, error, save, reset } = useSave();
   if (creditCents <= 0) return null;
 
   const paid = payments.filter((p) => p.direction === "in" && p.status === "succeeded");
@@ -45,7 +45,14 @@ export function RefundCreditDialog({ policyId, creditCents, payments }: { policy
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={refundPending}>
+      <Button
+        variant="outline"
+        onClick={() => {
+          reset();
+          setOpen(true);
+        }}
+        disabled={refundPending}
+      >
         <RotateCcw /> {refundPending ? "Refund on its way" : unanswered.length > 0 ? label : `Refund ${formatUSD(creditCents)} credit`}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

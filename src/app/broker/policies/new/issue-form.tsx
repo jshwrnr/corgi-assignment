@@ -21,6 +21,7 @@ import type { CoverageCode } from "@/domain/types";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { issuePolicyAction } from "@/server/actions/policies";
 import { CustomerDialog, type NewCustomer } from "../../customers/add-customer-dialog";
+import { UNKNOWN_SAVE_ERROR } from "@/lib/dialog-errors";
 
 const ADD_ONS = COVERAGE_CODES.filter((c) => COVERAGES[c].kind === "addon");
 /** Sentinel Select value for the "New customer" row; never stored as the selection. */
@@ -77,10 +78,15 @@ export function IssueForm({ customers: initialCustomers, defaultCustomerId, asOf
     if (!customerId) return setError("Choose a customer.");
     if (!preview?.ok) return setError(preview ? preview.error.message : "Enter valid dates.");
     startTransition(async () => {
-      const res = await issuePolicyAction({ customerId, startOn, endOn, addOns: addOns as never, idempotencyKey: key });
-      if (!res.ok) return setError(res.error.message);
-      toast.success(`Policy ${res.value.policyNumber} issued.`);
-      router.push(`/broker/policies/${res.value.policyId}`);
+      try {
+        const res = await issuePolicyAction({ customerId, startOn, endOn, addOns: addOns as never, idempotencyKey: key });
+        if (!res.ok) return setError(res.error.message);
+        toast.success(`Policy ${res.value.policyNumber} issued.`);
+        router.push(`/broker/policies/${res.value.policyId}`);
+      } catch {
+        // Same key on retry: if the policy was in fact issued, the server returns it instead of issuing another.
+        setError(UNKNOWN_SAVE_ERROR);
+      }
     });
   };
 

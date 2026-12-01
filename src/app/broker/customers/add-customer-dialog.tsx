@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { createCustomerAction } from "@/server/actions/customers";
+import { UNKNOWN_SAVE_ERROR } from "@/lib/dialog-errors";
 
 const schema = z.object({
   businessName: z.string().trim().min(2, "Enter the business name."),
@@ -84,7 +85,12 @@ function CustomerForm({ onClose: close, onCreated }: { onClose: () => void; onCr
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
     startTransition(async () => {
-      const res = await createCustomerAction({ ...values, idempotencyKey: key });
+      let res: Awaited<ReturnType<typeof createCustomerAction>>;
+      try {
+        res = await createCustomerAction({ ...values, idempotencyKey: key });
+      } catch {
+        return setServerError(UNKNOWN_SAVE_ERROR);
+      }
       if (!res.ok) return setServerError(res.error.message);
       onCreated?.({ id: res.value.customerId, businessName: values.businessName });
       if (res.value.login.password) {

@@ -8,7 +8,7 @@ import { useIdempotencyKey } from "./use-idempotency-key";
 
 /**
  * Shared confirm behaviour for every ledger-changing dialog:
- * one idempotency key per attempt, inline errors, a page refresh when the data was stale,
+ * one idempotency key per change (kept across retries of a failed attempt, renewed after a save), inline errors, a page refresh when the data was stale,
  * and no crash if the request itself throws.
  */
 export function useSave() {
@@ -22,7 +22,12 @@ export function useSave() {
     startTransition(async () => {
       try {
         const res = await run(key);
-        if (res.ok) return onOk(res.value);
+        if (res.ok) {
+          // A dialog can stay mounted after it saves; its next submission is a new change and needs a new key,
+          // otherwise the server would replay this one's stored result instead of saving it.
+          renewKey();
+          return onOk(res.value);
+        }
         setError(res.error.message);
         renewKey();
         if (needsFreshData(res.error.code)) router.refresh();
@@ -34,5 +39,11 @@ export function useSave() {
     });
   }
 
-  return { pending, error, save };
+  /** Call when a dialog opens: no error left over from last time, and a fresh key. */
+  function reset() {
+    setError(null);
+    renewKey();
+  }
+
+  return { pending, error, save, reset };
 }

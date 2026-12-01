@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Money } from "@/components/money";
 import { PageTitle } from "@/components/page-title";
 import { CheckoutReturn } from "@/components/payments/checkout-return";
+import { latestPayment } from "@/lib/latest-payment";
 import { PaymentsList } from "@/components/payments/payments-list";
 import { cn } from "@/lib/utils";
 import type { CustomerPortal } from "@/server/services/portal";
@@ -112,7 +113,7 @@ function TotalDue({ policies }: { policies: PolicyView[] }) {
 
 /** Billing home when the business has several policies: the total owed, then one row per policy. */
 export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Props) {
-  const anyConfirming = portal.policies.some((p) => p.payments.some((x) => x.status === "pending" || x.status === "processing"));
+  const latest = latestPayment(portal.policies.flatMap((p) => p.payments));
   return (
     <>
       <PageTitle title="Billing" description={BILLING_DESCRIPTION} />
@@ -121,7 +122,7 @@ export function BillingListBody({ portal, basePath, readOnly, replaceNav }: Prop
       ) : (
         <>
           {/* Stripe Checkout pages opened before billing moved per policy still return here. */}
-          {!readOnly && <CheckoutReturn waiting={anyConfirming} />}
+          {!readOnly && <CheckoutReturn latest={latest} />}
           <TotalDue policies={portal.policies} />
           <PoliciesTable policies={portal.policies} sectionHref={`${basePath}/billing`} show="balance" replace={replaceNav} />
         </>
@@ -136,7 +137,7 @@ export function BillingPolicyBody(props: PolicyPageProps) {
   return (
     <>
       <PolicyPageHeading {...props} section="Billing" description={BILLING_DESCRIPTION} />
-      {!readOnly && <CheckoutReturn waiting={view.payments.some((p) => p.status === "pending" || p.status === "processing")} />}
+      {!readOnly && <CheckoutReturn latest={latestPayment(view.payments)} />}
       <AmountDueCard view={view} readOnly={readOnly} />
       <Statement view={view} />
       <PaymentsList payments={view.payments} />
